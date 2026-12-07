@@ -103,6 +103,25 @@ and are welcome contributions. Details: [docs/providers.md](docs/providers.md).
 
 More: [docs/architecture.md](docs/architecture.md).
 
+## How it compares
+
+Several good open-source projects share parts of this idea:
+
+| What you want | Projects that do it | Who does the glue work |
+|---|---|---|
+| One prompt to several signed-in web chats: compared, debated, or run through fixed role workflows | [OpenTeam](https://github.com/afumu/openteam), [Multi-AI Chat Desktop](https://github.com/TED-H-com/multi-ai-chat-desktop) | There, you or a preset: you @mention who answers or pick a workflow whose roles pass results in a fixed order (OpenTeam can also be driven by a local coding agent). Here a planner, one of your AIs, hands pieces to each product's own mode, such as Deep Research, ChatGPT Work or Claude Cowork, and reuses a session already on the task. Sessions read the files they are given, not pasted chat text. |
+| Your coding agent asking web chats things through tools | [Agentify Desktop](https://github.com/agentify-sh/desktop) | There, your coding agent, with the web chats as its tools. Here no session is another one's tool: web products and coding clients are peers, and any of them, a web chat included, can be the planner. |
+| Coding agents, on subscriptions or keys, working as a team | [subagents-mcp](https://github.com/aattaran/subagents-mcp), [claude-gemini-gpt-together](https://github.com/51bodila/claude-gemini-gpt-together), [Omnigent](https://github.com/omnigent-ai/omnigent) | There, a lead agent or you, across coding-agent harnesses. Here the glue also reaches the products that live only in a vendor's web app, such as Deep Research or Claude Cowork. |
+
+In short: with most of these, you are still the glue: you choose who gets what and decide what comes next, a preset
+runs a fixed order, or one lead agent does it, with other agents or web chats as its helpers. Here one of your own
+AIs does that work across all your subscriptions, web and desktop: it picks the product and mode, hands over the
+files, reads what comes back, decides the next step, and asks you only when it needs you.
+
+Where others are ahead today: most of them also run on Windows or Linux; Multi-AI Chat Desktop has a Chrome Web Store
+extension; Omnigent has cloud sandboxes, team session sharing, and phone and browser access too. This app is macOS only
+and not notarized.
+
 ## Quick start
 
 1. Download the app (below) and open it.
