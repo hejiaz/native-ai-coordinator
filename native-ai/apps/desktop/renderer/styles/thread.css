@@ -1,0 +1,64 @@
+/* The thread under the stage: your messages on the right on the sunken tint with their caption, each answer under its
+ * product's monogram with its files as chips, the planner's question in an amber border, a stop as one system line. */
+.thread { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 18px 4px 28px; list-style: none; }
+.thread .thread { padding: 8px 0 0; }
+.thread-earlier { align-self: flex-start; width: 100%; }
+.thread-earlier > .fold { margin: 0; }
+.msg-you { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+.bubble { max-width: min(62%, 640px); margin: 0; padding: 9px 14px; color: var(--ink); background: var(--sunken);
+  border-radius: var(--r-lg) var(--r-lg) calc(var(--r-sm) / 2) var(--r-lg); line-height: 1.55; white-space: pre-wrap; }
+.caption { display: inline-flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; color: var(--ink-2);
+  font-size: var(--fs-xs); }
+.caption.tone-attention { color: var(--attn); }
+.caption button.link-button { font-size: var(--fs-xs); color: var(--accent); font-weight: 500; }
+.msg-team, .msg-question { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 11px;
+  max-width: 760px; }
+.msg-team > .monogram, .msg-question > .monogram { margin-top: 1px; }
+.monogram-gap { width: 26px; }
+.author { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; margin: 0; color: var(--ink-2);
+  font-size: var(--fs-sm); }
+.author-name { color: var(--ink); font-weight: 500; }
+.author-note { color: var(--attn); }
+.msg-team p:not(.author) { margin: 3px 0 0; line-height: 1.6; white-space: pre-wrap; }
+.msg-team p.answer-note { color: var(--ink-2); font-size: var(--fs-sm); }
+/* A step's answer: what it was asked and how it went on one quiet line, then its reply as rendered Markdown. */
+.msg-team p.answer-step { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; margin: 1px 0 0;
+  color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.45; white-space: normal; }
+.answer-asked { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.answer-went.tone-attention { color: var(--attn); }
+.answer-reply { margin-top: 4px; line-height: 1.6; overflow-wrap: anywhere; }
+.msg-team .answer-reply p { margin: 6px 0 0; white-space: normal; }
+.answer-reply > :first-child { margin-top: 0; }
+.answer-reply :is(h1, h2, h3, h4, h5, h6) { margin: 12px 0 4px; font-size: var(--fs); font-weight: 500; }
+.answer-reply :is(ul, ol) { margin: 6px 0 0; padding-left: 20px; }
+.answer-reply pre { margin: 8px 0 0; padding: 8px 10px; overflow-x: auto; background: var(--sunken);
+  border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.answer-reply + .link-button { margin-top: 4px; font-size: var(--fs-sm); }
+.answer-label { margin: 8px 0 0; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 500; }
+.answer-limitations { margin: 6px 0 0; padding-left: 18px; color: var(--ink-2); font-size: var(--fs-sm); }
+.attachments { --chip-height: 32px; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.question-body { margin-top: 5px; padding: 10px 14px 12px; background: var(--surface); border: 1px solid var(--line-2);
+  border-radius: var(--r); }
+.msg-question.asking .question-body { border-color: var(--attn-ring); box-shadow: 0 0 0 3px var(--attn-halo); }
+.question-body p { margin: 0; line-height: 1.55; }
+.question-body .caption { display: block; margin-top: 6px; }
+.msg-system { display: flex; gap: 12px; align-items: center; color: var(--ink-2); font-size: var(--fs-sm); }
+.msg-system::before, .msg-system::after { flex: 1; content: ''; border-top: 1px solid var(--line); }
+
+/* The composer: one line pinned on a band of the page colour whose top fades the column scrolling under it. */
+.composer-dock { position: relative; flex: none; padding: 10px var(--gutter) 18px; background: var(--bg); }
+.composer-dock::before { position: absolute; top: -28px; right: 0; left: 0; height: 28px; content: '';
+  background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
+.composer { display: flex; gap: 12px; align-items: center; min-height: 46px; padding: 6px 6px 6px 16px;
+  background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r); }
+.composer:focus-within { border-color: var(--accent); box-shadow: var(--focus); }
+.composer textarea { flex: 1; min-width: 0; height: 24px; min-height: 0; padding: 0; overflow: hidden;
+  background: transparent; border: 0; box-shadow: none; line-height: 24px; resize: none; }
+.composer textarea:focus-visible { outline: none; box-shadow: none; }
+.composer.disabled { background: var(--sunken); border-color: var(--line); }
+.composer.disabled textarea { opacity: 1; }
+.composer.reply { border-color: var(--attn-line); }
+.composer .replying { display: inline-flex; flex: none; gap: 6px; align-items: center; margin-left: -8px;
+  padding: 2px 10px; color: var(--attn); background: var(--attn-soft); border-radius: var(--r-pill);
+  font-size: var(--fs-xs); font-weight: 500; }
+.composer-send { flex: none; }

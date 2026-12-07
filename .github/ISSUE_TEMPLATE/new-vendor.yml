@@ -1,0 +1,44 @@
+name: New vendor or mode
+description: Propose an AI product the coordinator should be able to hand a step to.
+title: "New vendor: "
+labels: ["new vendor"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Each route drives a product the way its account holder would, on their own account: no API keys,
+        no cookies or tokens, no pooled accounts. See CONTRIBUTING.md, "Add a new vendor".
+  - type: input
+    id: product
+    attributes:
+      label: Product and mode
+      description: For example "Mistral Le Chat", "Perplexity Research", or an official CLI.
+    validations:
+      required: true
+  - type: dropdown
+    id: route
+    attributes:
+      label: How would it be reached?
+      options:
+        - In Chrome, on the product's own web page
+        - An official command-line client
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: value
+    attributes:
+      label: What would a task gain from it?
+      description: What it does that the supported products do not.
+  - type: textarea
+    id: terms
+    attributes:
+      label: Terms and plans
+      description: Which plans offer it, and anything its terms say about automation, if you know.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can write the provider contract and tests
+        - label: I can check it by hand on my own account

@@ -1,0 +1,395 @@
+{
+  "version": 3,
+  "plannerInstructions": "",
+  "plans": {},
+  "modes": [
+    {
+      "modeKind": "deep_research",
+      "strengths": "Multi-step questions that combine and compare many sources, with a cited report; a chat is faster for a quick lookup",
+      "weaknesses": "Short or format-bound answers: Gemini declined a three-sentence question",
+      "updatedAt": "2026-11-04T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "modeKind": "chat",
+      "strengths": "Chat is built for quick questions, conversational help, brainstorming, and interactive exploration where the user wants to stay in the loop rather than delegate an end-to-end task.",
+      "weaknesses": "Chat is not the mode OpenAI positions for completing longer tasks end to end; Work is the dedicated experience for that kind of delegated execution.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "modeKind": "work",
+      "strengths": "Work is built for longer, multi-step tasks that research and analyze information, operate across connected apps and files, and produce finished documents, spreadsheets, presentations, reports, or Sites while the user can steer and approve actions.",
+      "weaknesses": "Work is not the purpose-built software-development surface; OpenAI separates Codex for repository work and equips it with code-centric capabilities such as diff editing, pull-request review, and multi-repository projects.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "modeKind": "coding_agent",
+      "strengths": "The exact name `coding_agent` is not OpenAI's documented product label; current documentation calls the corresponding experience Codex, which is built for software-development and technical work including writing or debugging code, running tests and commands, reviewing changes, working with repositories, and coordinating parallel agents.",
+      "weaknesses": "Codex is specialized around software development rather than being the primary experience for general conversational questions or research-and-deliverable workflows, which OpenAI assigns to Chat and Work respectively.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    }
+  ],
+  "vendors": [
+    {
+      "providerId": "anthropic",
+      "strengths": "Anthropic is especially suited to portable agent workflows because it originated MCP and Agent Skills, open standards now integrated by competing products including ChatGPT, Gemini, GitHub Copilot, and VS Code, while Claude also supports MCP connectors and production tool-use patterns.",
+      "weaknesses": "For work whose main advantage comes from deep integration into an incumbent vendor’s first-party business applications, Anthropic itself identifies Google and OpenAI as competitors with broader established customer relationships that facilitate those integrations.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "deepseek",
+      "strengths": "DeepSeek is unusually portable for developer and agent work because its current API supports both OpenAI and Anthropic protocol formats, its models can drive Codex and Claude Code, and the V4 family was released with open weights, letting a planner reuse existing OpenAI/Anthropic-oriented tooling or self-host instead of committing to one proprietary stack.",
+      "weaknesses": "DeepSeek’s current official pages do not support a non-benchmark claim that a named competing vendor is generally preferable; the documented concrete limitation is that V4-Pro lacks vision input, so image-heavy work should use DeepSeek’s multimodal Flash sibling or another vendor with documented native vision rather than V4-Pro.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "google",
+      "strengths": "Google is strongest when work spans its own ecosystem because Gemini can combine Search with connected Gmail, Photos, YouTube, Calendar, Drive and other apps, while Antigravity adds multi-agent execution, Google-platform skills, and both Gemini and partner reasoning models in one development environment.",
+      "weaknesses": "Google’s current official pages do not substantiate a task category where Claude or OpenAI is categorically better; instead, Google itself keeps Claude models selectable inside Antigravity, so a planner wanting Anthropic’s reasoning model specifically can choose Claude there rather than infer an unsupported Gemini advantage.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "moonshot",
+      "strengths": "Moonshot is distinctive for open-weight frontier models plus Kimi Agent Swarm, which can self-organize many subagents for broad research, batch processing, multi-file analysis, long-form writing, and mixed deliverables, while Kimi Code can also plug its models into Claude Code, Codex, and other agent tools through compatible APIs.",
+      "weaknesses": "For work needing the strongest proprietary-model capability rather than open weights or Kimi’s parallel-agent system, Moonshot itself says K3 still trails Claude Fable 5 and GPT-5.6 Sol overall, so those competitors remain preferable when maximum single-model capability matters more than Kimi-specific openness and orchestration.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "openai",
+      "strengths": "OpenAI combines conversational Chat, end-to-end Work, repository-focused Codex, reusable plugins/MCP integrations, computer use, and models that can create polished documents, spreadsheets, slides, software, and interactive experiences, giving it a broader first-party execution surface than using Claude or Gemini only as standalone model endpoints.",
+      "weaknesses": "OpenAI’s own current comparisons do not establish universal superiority over Claude or Gemini, and for some specialized scientific terminal work its published results place Claude Fable 5.2 ahead of GPT-6.2 Sol, so planners should prefer a competitor when that specific workflow matters more than OpenAI’s integrated Work/Codex tooling.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "xai",
+      "strengths": "xAI is distinctive for combining Grok chat with first-party X Search, web search, multimodal file analysis, image/video and voice generation, plus Grok Bot agents that keep context, use a persistent computer, work across apps, and coordinate in parallel rather than remaining a single conversational assistant.",
+      "weaknesses": "xAI does not document Grok as categorically preferable to every competitor; Grok Bot explicitly routes some tasks to third-party models such as Anthropic Opus 5.5 when its backend predicts that model will produce the best outcome, so a planner should not assume a Grok model is always the preferred executor.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "zhipu",
+      "strengths": "Zhipu combines open-weight GLM models with ZCode, a first-party coding agent that supports long-horizon planning, tool use, parallel agents, review, remote control, and OpenAI/Anthropic-compatible model connections, giving developers local-deployment and agent-integration options alongside proprietary competitors such as Claude and GPT.",
+      "weaknesses": "Z.ai’s own analysis says its flagship still trails Claude Fable 5 and GPT-5.6 Sol on the deepest multi-stage vulnerability-exploitation work, so those proprietary competitors are preferable when that specific advanced cyber reasoning is the deciding requirement.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    }
+  ],
+  "models": [
+    {
+      "providerId": "openai",
+      "modelId": "gpt-6-astra",
+      "cliModelId": "gpt-6-astra",
+      "strengths": "Hardest end-to-end work across code, apps and research",
+      "updatedAt": "2026-10-17T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "openai",
+      "modelId": "gpt-5-6-sol",
+      "aliases": [
+        "gpt-5.6"
+      ],
+      "cliModelId": "gpt-5.6",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "ultra"
+      ],
+      "strengths": "Ambiguous, difficult or high-value work",
+      "weaknesses": "Narrow tasks need a stated definition of done",
+      "updatedAt": "2026-10-17T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "openai",
+      "modelId": "gpt-5-6-terra",
+      "cliModelId": "gpt-5.6-terra",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "strengths": "Everyday reasoning and tool use, without Sol's depth",
+      "updatedAt": "2026-10-17T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "openai",
+      "modelId": "gpt-5-6-luna",
+      "cliModelId": "gpt-5.6-luna",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "strengths": "Clear, repeatable tasks with a known good result, like extraction",
+      "updatedAt": "2026-10-17T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "anthropic",
+      "modelId": "opus-5-5",
+      "aliases": [
+        "claude-opus-5-5",
+        "opus"
+      ],
+      "cliModelId": "claude-opus-5-5",
+      "strengths": "Complex reasoning tasks",
+      "updatedAt": "2026-10-17T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "anthropic",
+      "modelId": "sonnet-5-5",
+      "aliases": [
+        "sonnet"
+      ],
+      "cliModelId": "sonnet",
+      "strengths": "Daily coding tasks",
+      "updatedAt": "2026-10-17T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "anthropic",
+      "modelId": "haiku-5-5",
+      "aliases": [
+        "haiku"
+      ],
+      "cliModelId": "haiku",
+      "strengths": "Simple tasks, fast and efficient",
+      "updatedAt": "2026-10-17T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "anthropic",
+      "modelId": "fable-5-1",
+      "aliases": [
+        "fable",
+        "best"
+      ],
+      "cliModelId": "fable",
+      "strengths": "Hardest, longest-running tasks, larger than one sitting",
+      "updatedAt": "2026-10-17T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "moonshot",
+      "modelId": "k2-6",
+      "strengths": "Quick Q&A, with faster responses",
+      "updatedAt": "2026-10-17T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "moonshot",
+      "modelId": "k3",
+      "strengths": "Strongest in the family, for agent tasks; native vision",
+      "updatedAt": "2026-10-17T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "moonshot",
+      "modelId": "k3-cluster",
+      "strengths": "Large-scale search and batch processing in one go",
+      "updatedAt": "2026-10-17T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "zhipu",
+      "modelId": "glm-5-3",
+      "strengths": "Complex software engineering, terminal work and agent tasks",
+      "weaknesses": "Text-only input",
+      "updatedAt": "2026-10-17T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "deepseek",
+      "modelId": "v4-pro",
+      "aliases": [
+        "DeepSeek-V4-Pro",
+        "Expert"
+      ],
+      "strengths": "Agentic coding and math; vendor: leads open models in world knowledge",
+      "updatedAt": "2026-10-17T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "deepseek",
+      "modelId": "v4-flash",
+      "aliases": [
+        "DeepSeek-V4-Flash",
+        "Instant"
+      ],
+      "strengths": "Near V4-Pro in reasoning and simple agent tasks, and faster",
+      "updatedAt": "2026-10-17T00:00:00.000Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "anthropic",
+      "modelId": "claude-fable-5",
+      "cliModelId": "claude-fable-5",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "strengths": "Claude Fable 5 was built for exceptionally long and complex software engineering, knowledge work, vision, and scientific-research tasks whose advantage grows as the work becomes larger and more sustained.",
+      "weaknesses": "Fable 5 is an older Fable generation, so current work needing Anthropic’s strongest long-horizon technical reasoning should use Fable 5.2 rather than selecting this earlier model.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "anthropic",
+      "modelId": "claude-opus-5",
+      "cliModelId": "claude-opus-5",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "strengths": "Claude Opus 5 was designed as an everyday high-capability model for software engineering and knowledge work, including proactive coding and agentic tasks that need more judgment than the Sonnet tier.",
+      "weaknesses": "Opus 5 predates Opus 5.5, which Anthropic describes as a step forward for complex coding, knowledge work, computer use, and long-running agents, so new workloads generally favor the newer Opus sibling.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "anthropic",
+      "modelId": "claude-opus-4-8",
+      "cliModelId": "claude-opus-4-8",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "strengths": "Claude Opus 4.8 is suited to long-running coding, agentic tasks, and professional work where reliable judgment, autonomous continuation, and careful collaboration matter.",
+      "weaknesses": "Opus 4.8 is now an older Opus generation, and Anthropic’s later Opus 5 and Opus 5.5 releases are the appropriate siblings for stronger current coding, agentic, and professional-work capability.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "anthropic",
+      "modelId": "claude-opus-4-7",
+      "cliModelId": "claude-opus-4-7",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "strengths": "Claude Opus 4.7 handles difficult software engineering, long-running multi-step tasks, high-resolution visual work, and professional outputs where close instruction following and self-verification are important.",
+      "weaknesses": "Opus 4.7 is superseded for current complex work by later Opus generations, beginning with Opus 4.8 and continuing through Opus 5.5, so it is mainly appropriate when an older explicitly pinned model is required.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "anthropic",
+      "modelId": "claude-opus-4-6",
+      "cliModelId": "claude-opus-4-6",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "max"
+      ],
+      "strengths": "Claude Opus 4.6 supports sustained agentic coding, large-codebase work, code review and debugging, financial analysis, research, and creation or manipulation of documents, spreadsheets, and presentations.",
+      "weaknesses": "Later Opus releases improve difficult software engineering, autonomy, vision, and professional work, so planners should normally choose a newer Opus sibling unless compatibility requires Opus 4.6.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "anthropic",
+      "modelId": "claude-sonnet-5",
+      "cliModelId": "claude-sonnet-5",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "strengths": "Claude Sonnet 5 is built for autonomous but everyday-scale coding and agent workflows that plan, use browsers and terminals, call tools, and carry out knowledge work without requiring an Opus-class model.",
+      "weaknesses": "Sonnet 5.5 is the newer Sonnet sibling for well-scoped coding, bug fixing, agentic work, visual understanding, and polished office deliverables, while harder judgment-heavy tasks favor Opus 5.5.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "anthropic",
+      "modelId": "claude-sonnet-4-6",
+      "cliModelId": "claude-sonnet-4-6",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "max"
+      ],
+      "strengths": "Claude Sonnet 4.6 handles coding, computer use, long-context reasoning, agent planning, knowledge work, and design, including office tasks that previously required an Opus-class model.",
+      "weaknesses": "Sonnet 4.6 predates the substantially more agentic Sonnet 5 and the current Sonnet 5.5, so new autonomous coding and everyday knowledge workflows should favor those later siblings.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    },
+    {
+      "providerId": "anthropic",
+      "modelId": "claude-haiku-4-5",
+      "cliModelId": "claude-haiku-4-5",
+      "strengths": "Claude Haiku 4.5 is suited to lightweight interactive work such as chat assistants, customer-service agents, pair programming, computer use, and other tasks where a small model can handle the workflow without deeper Opus-level reasoning.",
+      "weaknesses": "Haiku 5.5 replaced Haiku 4.5 as Anthropic’s current small model and is explicitly designed for summarization, compaction, database queries, classification, browser use, and coding subagents, so new small-model workflows favor Haiku 5.5.",
+      "updatedAt": "2026-11-19T04:11:52.184Z",
+      "locked": false,
+      "origin": "seed"
+    }
+  ]
+}

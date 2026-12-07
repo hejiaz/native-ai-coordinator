@@ -1,0 +1,131 @@
+/* The shared primitives: folds, technical details, hints, menus, dialogs, the panel, the save bar, the state line,
+ * approval cards, seat rows, monograms, target rows, allowance cards and lifecycle lists. */
+/* One fold style everywhere: a chevron, the label, and its count in parentheses. */
+.fold, .technical-details { margin: var(--space-2) 0; }
+.fold > summary, .technical-details > summary { display: flex; width: fit-content; gap: 8px; align-items: center;
+  color: var(--ink-2); font-size: var(--fs-sm); list-style: none; }
+.fold > summary::-webkit-details-marker, .technical-details > summary::-webkit-details-marker { display: none; }
+.fold > summary::before, .technical-details > summary::before { width: 5px; height: 5px; flex: none;
+  margin: 0 2px 1px 1px; content: ''; border-right: 1.5px solid var(--ink-3); border-bottom: 1.5px solid var(--ink-3);
+  transform: rotate(-45deg); transition: transform 120ms ease; }
+.fold[open] > summary::before, .technical-details[open] > summary::before { transform: rotate(45deg); }
+.fold[open] > summary { margin-bottom: var(--space-2); }
+.technical-details dl, .lifecycle { display: grid; gap: 0.2rem 0.75rem; margin: var(--space-2) 0 0;
+  padding: 0.6rem 0.75rem; background: var(--sunken); border-radius: var(--r-sm);
+  font-size: var(--fs-xs); }
+.technical-details dl > div, .lifecycle > div { display: grid; grid-template-columns: minmax(7rem, max-content) 1fr;
+  gap: 0.75rem; }
+.technical-details dt, .lifecycle dt { color: var(--ink-2); }
+.technical-details dd, .lifecycle dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); }
+.lifecycle-step { margin: var(--space-2) 0 0; font-size: var(--fs-sm); }
+.label { color: var(--ink-2); font-size: var(--fs-xs); }
+
+.hint { position: relative; cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+.hint-text { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: max-content; max-width: 18rem;
+  padding: 0.4rem 0.6rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line-2);
+  border-radius: var(--r-sm); box-shadow: var(--float-shadow); font-size: var(--fs-xs); text-decoration: none; }
+
+/* Every ⋯ is a bare glyph in the secondary ink until hovered: no box around it. */
+.overflow { position: relative; display: inline-flex; }
+.overflow-trigger.icon-button { min-width: 30px; padding: 0 0.4rem; color: var(--ink-2);
+  background: transparent; border-color: transparent; font-size: var(--fs-lg); line-height: 1; }
+.overflow-trigger.icon-button:hover:not(:disabled), .overflow-trigger.icon-button[aria-expanded='true'] {
+  color: var(--ink); background: var(--hover); }
+.overflow-menu { position: absolute; z-index: 30; top: calc(100% + 4px); right: 0; display: grid; min-width: 12rem;
+  padding: 4px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-sm);
+  box-shadow: var(--float-shadow); }
+.overflow-menu button { border-color: transparent; text-align: left; }
+
+.modal-layer, .panel-layer { position: fixed; z-index: 40; inset: 0; display: grid; }
+.modal-layer { place-items: center; }
+.panel-layer { justify-items: end; }
+.modal-scrim { position: fixed; inset: 0; background: var(--scrim); }
+/* A confirmation is the one dialog frame, narrower. */
+.dialog.confirm-dialog { width: min(30rem, calc(100vw - 2rem)); }
+.confirm-dialog .dialog-body > p { margin: 4px 0 0; }
+button.destructive { color: var(--danger); border-color: var(--danger-line); }
+
+/* The save bar is a docked footer of the content column: full width, square, a hairline on top, no shadow; the page
+ * above fades into it. */
+.save-bar-dock { position: relative; flex: none; padding: 0 var(--gutter); background: var(--bg);
+  border-top: 1px solid var(--line); }
+.save-bar-dock::before { position: absolute; top: -25px; right: 0; left: 0; height: 24px; content: '';
+  background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
+.save-bar { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; max-width: var(--content-width);
+  min-height: 60px; padding: 8px 0; font-size: var(--fs-sm); }
+.save-bar > p { flex: 1; min-width: 0; margin: 0; color: var(--ink-2); }
+.save-bar > p strong { color: var(--ink); }
+.save-bar-preview { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 4px 16px; order: 3; color: var(--ink-2); }
+.save-bar-preview ul { margin: 0; padding-left: 18px; }
+.save-bar-preview label { margin: 0; font-weight: 400; }
+.save-bar-preview .tone-attention { color: var(--attn); }
+
+/* The state line wraps between its parts. Each part after the phase begins with its separator, and the line is drawn
+ * one separator to the left with that strip clipped, so a part that begins a line shows none. A part's own lines
+ * start past the strip: its separator hangs in its padding. */
+.state-line { --separator: 1.3em; display: flex; flex-wrap: wrap; align-items: baseline;
+  margin: var(--space-1) 0 0 calc(-1 * var(--separator)); color: var(--ink-2);
+  clip-path: inset(-0.5em -0.5em -0.5em var(--separator)); }
+.state-phase { padding-left: var(--separator); }
+.state-clause { min-width: 0; padding-left: var(--separator); }
+.state-separator { display: inline-block; width: var(--separator); margin-left: calc(-1 * var(--separator));
+  color: var(--ink-3); text-align: center; }
+.state-clause.tone-attention { color: var(--attn); }
+.state-clause.tone-failed { color: var(--danger); }
+.state-dot { display: inline-block; width: 7px; height: 7px; margin-right: 0.4rem; background: var(--attn-dot);
+  border-radius: 50%; }
+.state-tail { white-space: nowrap; }
+button.state-link { min-height: 0; margin-left: 0.4rem; padding: 0 0.2rem; color: var(--accent);
+  background: transparent; border: 0; }
+.state-word { color: var(--ink-2); font-size: var(--fs-xs); white-space: nowrap; }
+.state-word.tone-attention { color: var(--attn); }
+
+.approval-card { display: grid; gap: var(--space-2); }
+.approval-inline { margin: 0 var(--space-3) var(--space-3); padding: var(--space-2) var(--space-3);
+  background: var(--attn-soft); border: 1px solid var(--attn-line); border-radius: var(--r); }
+.approval-inline p { margin: 0; font-size: var(--fs-sm); }
+.approval-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.approval-actions button { min-height: 32px; padding: 0 13px; }
+button.text-button { border-color: transparent; background: transparent; }
+
+/* The approvals list, desktop and phone: the waiting ones in full with who asks and in which task, the earlier
+ * decisions folded. */
+.list-label { margin: 0 0 8px; color: var(--ink-3); font-size: var(--fs-xs); }
+.approval-cards { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.approvals-list > .fold { margin-top: 14px; }
+.approvals-none { margin: 0; color: var(--ink-2); }
+.approval-full { gap: 6px; padding: 14px 14px 12px; background: var(--surface); border: 1px solid var(--card-line);
+  border-radius: var(--r); }
+.approval-full.waiting { border-color: var(--attn-line); }
+.approval-full:focus { outline: none; }
+.approval-full:focus-visible { box-shadow: var(--focus); }
+.approval-who { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--ink-2); font-size: var(--fs-sm);
+  line-height: 1.45; }
+.approval-who strong { color: var(--ink); }
+.approval-what { margin: 0; font-size: var(--fs-lg); line-height: 1.45; }
+.approval-target { color: var(--ink-2); }
+.approval-full > .approval-actions { margin-top: 6px; }
+
+.monogram { display: inline-grid; flex: none; width: 26px; height: 26px; place-items: center;
+  border-radius: var(--r-sm); color: var(--mono-fg); background: var(--mono-bg); font-size: var(--fs-xs);
+  font-weight: 500; line-height: 1; letter-spacing: -0.02em; }
+.monogram.small { width: 22px; height: 22px; border-radius: calc(var(--r-sm) - 2px); }
+.provider-openai { --mono-bg: var(--mono-openai-bg); --mono-fg: var(--mono-openai); }
+.provider-anthropic { --mono-bg: var(--mono-anthropic-bg); --mono-fg: var(--mono-anthropic); }
+.provider-google { --mono-bg: var(--mono-google-bg); --mono-fg: var(--mono-google); }
+.provider-deepseek { --mono-bg: var(--mono-deepseek-bg); --mono-fg: var(--mono-deepseek); }
+.provider-moonshot, .provider-xai, .provider-zhipu, .provider-other {
+  --mono-bg: var(--mono-moonshot-bg); --mono-fg: var(--mono-moonshot); }
+.file-name { white-space: nowrap; }
+
+.target-row { display: inline-flex; flex-wrap: wrap; gap: 0 0.4rem; align-items: baseline; min-width: 0; }
+.target-row small { color: var(--ink-2); }
+.target-row-note::before { content: '· '; }
+.target-row.tone-ok .target-row-note { color: var(--done); }
+.target-row.tone-warning .target-row-note { color: var(--attn); }
+
+.meter { display: block; height: 6px; overflow: hidden; background: var(--sunken); border-radius: 999px; }
+.meter > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.allowance-check { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.allowance-check button { display: inline-flex; gap: 0.35rem; align-items: center; }
+.allowance-card .state-word { color: var(--ink-2); }

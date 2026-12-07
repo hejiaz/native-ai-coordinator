@@ -1,0 +1,13 @@
+{
+  "captureDate": "2026-11-08 Pacific",
+  "scope": "Two sanitized copies of one ChatGPT Deep research exchange, before and after opening its activity, bounded to that exchange.",
+  "sanitization": "One deterministic mapping across both copies. Text and identifiers anonymized; scripts and state dropped. Frame title and position kept through placeholders; URLs replaced with about:blank. The HTML does not include the cross-origin frame body; tests supply completion and body through a frame-reader stub.",
+  "nativeObservations": {
+    "collapsed": "Activity aria-expanded=false; no Deep research frame; hidden DIL frame only.",
+    "expanded": "The same exchange; activity aria-expanded=true; Deep research frame mounted. The page's own label read \"Research completed in 2m\" (seen separately, not in this copy)."
+  },
+  "rawCaptureSha256": {
+    "collapsed": "6608040f07d88d7bf594209f6d8dcc8693a627b8d9407367f548c5beea2c1032",
+    "expanded": "7cf3c855530949bdf23cf41294c5716a1370b9238fb6819d91aaea7cc175081d"
+  }
+}

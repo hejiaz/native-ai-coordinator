@@ -1,0 +1,21 @@
+{
+  "capturedAt": "2026-10-29",
+  "provenance": {
+    "publishedCaptureSha256": "08f7d1f19bd9f6636eafe7c74922ecc29c298d65d0edcdf949dfedb051fb4f51",
+    "diagnosticCaptureSha256": "dc606e31d6a33f1041618a84ac61260317a3a251b747d1202152b67edece7c0f"
+  },
+  "published": {
+    "publishedLiteral": "b79537d64f5e2839d5a9a86588a360220ca46c962c348a8e4041e11a05f46777",
+    "publishedFilesDigest": "b79537d64f5e2839d5a9a86588a360220ca46c962c348a8e4041e11a05f46777",
+    "manifestVersionName": null
+  },
+  "diagnostic": {
+    "extensionCard": {
+      "source": "published userData/extension"
+    },
+    "firstFrame": {
+      "status": "unknown",
+      "detail": "The Chrome extension is not the one this app installed: at chrome://extensions, remove it and load the app's extension folder."
+    }
+  }
+}

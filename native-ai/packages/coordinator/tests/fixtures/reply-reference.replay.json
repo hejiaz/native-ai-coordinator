@@ -1,0 +1,9 @@
+{
+  "capture": "The app refusing a PDF input for a text-only review, 2026-11-08 Pacific",
+  "sanitization": "Account, session and artifact identifiers omitted; report body reduced to its title and first section heading. Identity and binary-selection mechanism unchanged.",
+  "replyPath": ".native-ai/tasks/2026-11-09-64a6af83/step-1-3f3c27d4.md",
+  "pdfPath": ".native-ai/tasks/2026-11-09-64a6af83/step-1-3f3c27d4.pdf",
+  "nativeHeading": "step-1's reply",
+  "replyText": "Reinhart and Rogoff\u2019s \u201cGrowth in a Time of Debt\u201d: Reproduction, Replication, and What Subsequent Research Found\nExecutive conclusion\n",
+  "refusal": "is not text; this input needs a native file reader"
+}

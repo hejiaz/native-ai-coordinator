@@ -1,0 +1,53 @@
+/* Latin punctuation for the Noto fallback on Linux, from fonts already on the machine; the Mac renders SF Pro. */
+@font-face { font-family: "Calm Punctuation"; src: local("DejaVu Sans"), local("Liberation Sans");
+  unicode-range: U+00B7, U+2026, U+2192, U+2190, U+2019; }
+
+* { box-sizing: border-box; }
+
+html { background: var(--bg); }
+
+body {
+  margin: 0;
+  min-width: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  background: var(--bg);
+  font-family: var(--sans);
+  font-size: var(--fs);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea { font: inherit; }
+button, summary, select, input[type='checkbox'] { cursor: pointer; }
+button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; opacity: 0.5; }
+
+b, strong { font-weight: 500; }
+h1, h2, h3, h4 { font-weight: 500; line-height: 1.25; }
+h1 { font-size: var(--fs); }
+h2 { margin: var(--space-1) 0 var(--space-4); font-size: var(--fs-title); }
+h3 { margin-top: var(--space-5); font-size: var(--fs-lg); }
+h4 { font-size: var(--fs); }
+p { margin: var(--space-2) 0; }
+small, .muted { color: var(--ink-2); }
+small { font-size: var(--fs-sm); }
+.lede { max-width: 62ch; color: var(--ink-2); font-size: var(--fs); }
+time { font-variant-numeric: tabular-nums; }
+code, pre { font-family: var(--mono); }
+
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

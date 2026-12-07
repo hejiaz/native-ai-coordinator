@@ -1,0 +1,21 @@
+# Dependencies (installed via npm; never committed)
+node_modules/
+dist/
+.vite/
+out/
+
+# Local/editor
+.DS_Store
+*.log
+*.tsbuildinfo
+
+# Scratch
+*.tmp
+
+# Local credentials and configuration
+.env
+.env.*
+!.env.example
+
+# Local agent tooling
+.claude/

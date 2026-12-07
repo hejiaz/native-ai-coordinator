@@ -1,0 +1,14 @@
+{
+  "source": "sanitized macOS AppKit lifecycle log excerpts",
+  "quitRequests": [
+    {
+      "received": "2026-10-29 14:12:24.042 Df Native AI Coordinator[61937:5083be8] [com.apple.AppKit:Application] Handling Quit AppleEvent",
+      "accepted": "2026-10-29 14:12:24.042 Df Native AI Coordinator[61937:5083be8] [com.apple.AppKit:Application] replyToApplicationShouldTerminate:YES"
+    },
+    {
+      "received": "2026-10-29 14:19:26.111 Df Native AI Coordinator[75809:50b1a64] [com.apple.AppKit:Application] Handling Quit AppleEvent",
+      "accepted": "2026-10-29 14:19:26.111 Df Native AI Coordinator[75809:50b1a64] [com.apple.AppKit:Application] replyToApplicationShouldTerminate:YES"
+    }
+  ],
+  "limit": "The sender of these application quit requests is unknown. They do not establish browser-pipe closure or an executable replacement."
+}

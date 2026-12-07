@@ -1,0 +1,43 @@
+{
+  "name": "@native-ai/native-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Authenticated native-messaging bridge and exact-target MV3 extension.",
+  "type": "module",
+  "bin": {
+    "native-ai-native-host": "./src/native-host-entry.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./bridge-results": {
+      "types": "./types/bridge-results.d.ts",
+      "default": "./extension/bridge-results.js"
+    },
+    "./protocol": {
+      "types": "./types/protocol.d.ts",
+      "default": "./extension/protocol.js"
+    },
+    "./protocol-contract": {
+      "types": "./types/protocol-contract.d.ts",
+      "default": "./extension/protocol-contract.js"
+    },
+    "./surface-contract": {
+      "types": "./types/surface-contract.d.ts",
+      "default": "./extension/surface-contract.js"
+    },
+    "./provider-contracts": {
+      "types": "./types/provider-contracts.d.ts",
+      "default": "./extension/provider-contracts.js"
+    }
+  },
+  "dependencies": {
+    "@native-ai/shared": "*"
+  },
+  "scripts": {
+    "test": "node --test \"tests/*.test.ts\" \"tests/*.test.js\"",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "linkedom": "0.18.13"
+  }
+}

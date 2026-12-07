@@ -1,0 +1,91 @@
+/* The side panel: docked beside the canvas in a wide window, a drawer over it otherwise. Sections
+ * are separated by hairlines; labels are quiet and small, values in the reading size. */
+.side-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto;
+  color: var(--ink); background: var(--surface); border-left: 1px solid var(--line); box-shadow: var(--panel-shadow); }
+.side-panel.docked { position: relative; z-index: 3; }
+/* Focused as it opens, named by its title: it keeps its own edge and shadow, with no ring down its side. */
+.side-panel:focus, .side-panel:focus-visible { outline: none; box-shadow: var(--panel-shadow); }
+.panel-layer > aside { position: relative; z-index: 1; width: min(var(--panel-width), calc(100vw - 2rem));
+  height: 100dvh; }
+.side-panel.docked .drawer-only { display: none; }
+
+.panel-heading { position: sticky; z-index: 2; top: 0; display: flex; flex: none; gap: 12px; align-items: flex-start;
+  padding: 24px 22px 8px 26px; background: var(--surface); }
+.panel-heading > .monogram, .panel-heading > .icon { margin-top: 3px; }
+.panel-heading > .icon { color: var(--ink-3); }
+.panel-title { flex: 1; min-width: 0; font-size: var(--fs-xl); font-weight: 500; line-height: 1.35;
+  overflow-wrap: anywhere; }
+.panel-title small { color: var(--ink-2); font-size: var(--fs-sm); font-weight: 400; }
+.panel-tools { display: flex; flex: none; gap: 2px; margin-left: auto; }
+.panel-tools button { min-width: 32px; min-height: 32px; padding: 0 6px; }
+
+.drawer-attention { display: flex; flex: none; gap: 8px; align-items: center; margin: 4px 22px 0 26px;
+  padding: 8px 12px; color: var(--attn); background: var(--attn-soft); border-radius: var(--r-sm);
+  font-size: var(--fs-sm); }
+.drawer-attention .state-dot { margin: 0; }
+.drawer-attention button.link-button { margin-left: auto; color: var(--accent); font-weight: 500; }
+
+.panel-section { margin: 0 26px; padding: 16px 0; border-top: 1px solid var(--line); }
+.panel-heading + .panel-section, .drawer-attention + .panel-section, .panel-tabs + .panel-section { border-top: 0; }
+.panel-section.last { padding-bottom: 24px; }
+.panel-section h3 { margin: 0 0 7px; color: var(--ink-3); font-size: var(--fs-xs); font-weight: 400; }
+.panel-section h3:not(:first-child) { margin-top: 14px; }
+.panel-section p { margin: 0; line-height: 1.5; }
+.panel-section > p + p, .panel-section > p + button, .panel-section > p + div { margin-top: 10px; }
+.panel-section > button:not(.link-button) + * { margin-top: 10px; }
+.panel-state { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: var(--fs-sm); }
+.panel-state .since { color: var(--ink-2); }
+.panel-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+button.panel-action { margin-top: 12px; }
+button.link-button.accent { color: var(--accent); font-weight: 500; }
+
+.key-values { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 5px 0; margin: 0; }
+.key-values dt { color: var(--ink-3); font-size: var(--fs-sm); }
+.key-values dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.key-note { display: block; color: var(--ink-2); font-size: var(--fs-xs); }
+
+/* One column as wide as the panel's content: a long row cuts its name rather than widening every row. */
+.file-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; margin: 0; padding: 0; list-style: none; }
+button.file-row, li.file-row { display: flex; width: 100%; min-height: 0; gap: 8px; align-items: center;
+  justify-content: flex-start; padding: 3px 0; color: var(--ink); background: transparent; border: 0;
+  font-size: var(--fs); font-weight: 400; text-align: left; white-space: normal; }
+button.file-row:hover:not(:disabled) { color: var(--accent); background: transparent; }
+.file-row .icon { color: var(--ink-3); }
+.file-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A note follows the name it qualifies; the maker ends each row on the panel's edge. */
+.file-row-maker, .file-row-note { flex: none; color: var(--ink-2); font-size: var(--fs-xs); white-space: nowrap; }
+.file-row-maker { margin-left: auto; }
+.file-story { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
+.file-story li { display: flex; gap: 8px; align-items: center; }
+.file-story li.stale { color: var(--attn); }
+.earlier-steps { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 18px; color: var(--ink-2);
+  font-size: var(--fs-sm); }
+
+.note-attention { display: flex; gap: 9px; margin: 0; padding: 10px 12px; color: var(--attn);
+  background: var(--attn-soft);
+  border-radius: var(--r); font-size: var(--fs-sm); line-height: 1.45; }
+.note-attention > .icon { margin-top: 2px; color: var(--attn-dot); }
+.note-detail { color: var(--ink-2); }
+
+.message-box { min-height: 64px; line-height: 1.5; }
+.message-actions { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.message-actions small { flex: 1; min-width: 0; font-size: var(--fs-xs); }
+.command-row { display: flex; gap: 10px; align-items: center; padding: 6px 8px 6px 12px; background: var(--sunken);
+  border-radius: var(--r-sm); }
+.command-row code { flex: 1; min-width: 0; overflow: hidden; color: var(--ink-2); font-size: var(--fs-xs);
+  text-overflow: ellipsis; white-space: nowrap; }
+.copy-identity { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.copy-identity pre { flex-basis: 100%; overflow: auto; font-size: var(--fs-xs); }
+.check-all { display: flex; gap: 10px; align-items: center; }
+.check-all small { font-size: var(--fs-xs); }
+
+.panel-tabs { display: flex; gap: 22px; margin: 4px 26px 0; border-bottom: 1px solid var(--line); }
+.panel-tabs button { min-height: 0; padding: 0 0 9px; color: var(--ink-3); background: transparent; border: 0;
+  border-radius: 0; font-size: var(--fs-sm); font-weight: 400; }
+.panel-tabs button[aria-selected='true'] { color: var(--ink); font-weight: 500;
+  box-shadow: inset 0 -2px 0 var(--accent); }
+
+.file-preview .markdown-preview { font-size: var(--fs-sm); line-height: 1.5; }
+.file-preview .markdown-preview :is(h1, h2, h3, h4) { margin: 14px 0 6px; font-size: var(--fs); font-weight: 500; }
+.file-preview .markdown-preview > :first-child { margin-top: 0; }
+.file-preview .markdown-preview :is(ul, ol) { padding-left: 20px; }

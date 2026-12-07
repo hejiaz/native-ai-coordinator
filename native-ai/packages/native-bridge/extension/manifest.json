@@ -1,0 +1,73 @@
+{
+  "manifest_version": 3,
+  "name": "Native AI Coordinator Bridge",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmDPGGtUUy+aZqlcRjrocTPs6ui6oUMUyweXaSFnxEVDpyvvGCB9DKiEp0Q55kcAy/vfSR7/mSQDQnPtHcXfzGptRXNunnQUugRf+oD70R39OYCKu9WJYflDRtT/2m0dd1ditPssEHGjpSN9FrlglcdE/sG1l1m+J6rb3akSVDeTEWapim94SGUW3lTkVcJccD22y4I6UMeCeOiFz7keeqpDrgGnnhtMBw/0VhvUyY3FpfFSdldGfVeh+N4R1EJED8ulzfdX9EErcpNez7j2WmMOdhi4CQ9DWHaDB8SYpx9iognTUAvzV1n1NA3NM8nrqFWNwZaxgCikHK2dAyqm5SwIDAQAB",
+  "version": "0.1.0",
+  "description": "Authenticated, exact-target bridge between Native AI Coordinator and supported subscription surfaces.",
+  "permissions": ["alarms", "background", "debugger", "downloads", "nativeMessaging", "scripting", "storage", "system.display", "tabs"],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://claude.ai/*",
+    "https://gemini.google.com/*",
+    "https://grok.com/*",
+    "https://www.kimi.ai/*",
+    "https://chat.z.ai/*",
+    "https://chat.deepseek.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://grok.com/*",
+        "https://www.kimi.ai/*",
+        "https://chat.z.ai/*",
+        "https://chat.deepseek.com/*"
+      ],
+      "js": ["frame-point.js", "content-script.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://*.web-sandbox.oaiusercontent.com/*"],
+      "js": ["frame-point.js", "reply-markdown.js", "report-frame.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "account-identify.js",
+        "content-operations.js",
+        "content-response.js",
+        "page-identity.js",
+        "page-open.js",
+        "page-press.js",
+        "page-reading.js",
+        "protocol-contract.js",
+        "protocol.js",
+        "reply-markdown.js",
+        "turn-observe.js",
+        "turn-send.js"
+      ],
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://grok.com/*",
+        "https://www.kimi.ai/*",
+        "https://chat.z.ai/*",
+        "https://chat.deepseek.com/*"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'"
+  }
+}

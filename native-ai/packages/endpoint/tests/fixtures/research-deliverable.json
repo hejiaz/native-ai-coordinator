@@ -1,0 +1,14 @@
+{
+  "source": "Request fields from a live research step and its PDF, 2026-10-29, unchanged.",
+  "objective": "Produce a one-page (about 500-600 words) literature brief answering this question: does the research literature distinguish representational change (changes in how a system or person internally represents a problem/situation) from behavioral improvement (changes in observable performance/outputs)? First read the user's file my-notes.md and align the brief with the concepts and examples it raises, using its terminology where sensible. Then survey relevant literature across cognitive psychology, cognitive neuroscience, developmental/educational psychology, animal cognition, and machine learning/LLM research where applicable, addressing whether and how these fields separate representational change from behavioral improvement, points of disagreement, and key evidence. Requirements for the deliverable, written into the file brief.md in the shared folder: (1) a title and a one-page body with clear structure and short section headings; (2) every empirical or theoretical claim tied to a citable source; (3) a 'Sources' list of full citations (authors, year, title, journal/publisher, DOI or URL) that the user can cite directly, at least 8-12 sources, prioritizing peer-reviewed work and landmark papers; (4) explicitly flag any claims where the literature is mixed or the distinction is blurry. Do NOT fabricate citations; if unsure of a detail, mark it. Out of scope: producing the PDF (a separate step handles that), and general background on learning that does not bear on the representational-vs-behavioral distinction. Write brief.md in the shared folder.",
+  "instructions": [
+    {
+      "instructionId": "desktop-97614-c1b41521-90de-430f-8d22-7cd9baadf635:instruction-9da9e005-8f04-4616-a6af-7586de7c0934",
+      "revision": 1,
+      "text": "Read my-notes.md. Does the literature distinguish representational change from behavioral improvement? One page with sources I can cite. Also provide a PDF copy."
+    }
+  ],
+  "pdfSha256": "d7d469ecbe2ab5a5f8a3fc9c9f999e89be73e3d3e10441fab1e72c256cfdb342",
+  "observedPdfPages": 4,
+  "observedReceiptLeak": "FAIL: page3 contains NATIVE OUTCOME RECEIPT V1 with task/assignment/attempt IDs and self-graded verification. Markdown correctly omits it."
+}

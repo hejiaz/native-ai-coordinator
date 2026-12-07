@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" role="img" aria-labelledby="title desc">
+  <title id="title">How Native AI Coordinator runs a task</title>
+  <desc id="desc">You describe a task once, on your Mac or your phone. A planner, one of your own AI apps, hands whole pieces of the work to sessions in your other AI apps: Gemini Deep Research finds evidence, Claude Cowork drafts the recommendation from it, Kimi gives an independent second opinion on the draft. Each session writes its result as a file in your folder, the next session reads that exact file, and the planner reads what came back to decide what happens next.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FDFCFA"/>
+      <stop offset="1" stop-color="#F3F0EA"/>
+    </linearGradient>
+    <linearGradient id="plannerGlow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F2F8F6"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#3A3328" flood-opacity="0.10"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1F6F5C"/>
+    </marker>
+    <marker id="arrowGray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9A9184"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .head { font-size: 12px; font-weight: 700; letter-spacing: 1.6px; fill: #9A9184; }
+    .name { font-size: 14.5px; font-weight: 650; fill: #26231F; }
+    .sub { font-size: 12.5px; fill: #6B655C; }
+    .small { font-size: 11.5px; fill: #6B655C; }
+    .mono { font-size: 12.5px; font-weight: 700; }
+    .file { font-size: 12px; fill: #26231F; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  </style>
+
+  <rect x="1" y="1" width="1198" height="638" rx="24" fill="url(#bg)" stroke="#E4E0D8"/>
+
+  <!-- Column headings -->
+  <text class="head" x="48" y="62">YOU</text>
+  <text class="head" x="380" y="62">YOUR PLANNER</text>
+  <text class="head" x="700" y="62">WHOLE SESSIONS IN YOUR AI APPS</text>
+
+  <!-- ============ YOU: Mac and phone ============ -->
+  <g filter="url(#shadow)">
+    <rect x="48" y="96" width="232" height="152" rx="11" fill="#2B2A28"/>
+    <rect x="56" y="104" width="216" height="136" rx="5" fill="#FFFFFF"/>
+    <path d="M34,248 H294 L304,260 Q305,264 300,264 H28 Q23,264 24,260 Z" fill="#D8D3CA"/>
+  </g>
+  <text class="small" x="68" y="126">New task</text>
+  <rect x="66" y="134" width="196" height="64" rx="8" fill="#F4F2EE"/>
+  <text x="76" y="154" style="font-size:12px; fill:#26231F">Compare the two vendor</text>
+  <text x="76" y="170" style="font-size:12px; fill:#26231F">proposals and recommend</text>
+  <text x="76" y="186" style="font-size:12px; fill:#26231F">one, with evidence.</text>
+  <rect x="150" y="208" width="64" height="22" rx="11" fill="#1F6F5C"/>
+  <text x="182" y="223" text-anchor="middle" style="font-size:11.5px; font-weight:600; fill:#FFFFFF">Start</text>
+
+  <!-- phone -->
+  <g filter="url(#shadow)">
+    <rect x="238" y="176" width="80" height="156" rx="15" fill="#1E1E1E"/>
+    <rect x="243" y="182" width="70" height="144" rx="11" fill="#FFFFFF"/>
+  </g>
+  <rect x="266" y="186" width="24" height="5" rx="2.5" fill="#1E1E1E"/>
+  <rect x="251" y="200" width="40" height="5" rx="2.5" fill="#CFC8BC"/>
+  <circle cx="254" cy="220" r="3.5" fill="#3B6FD8"/><rect x="261" y="217" width="42" height="6" rx="3" fill="#E6E2DA"/>
+  <circle cx="254" cy="236" r="3.5" fill="#C8643B"/><rect x="261" y="233" width="36" height="6" rx="3" fill="#E6E2DA"/>
+  <circle cx="254" cy="252" r="3.5" fill="#2D2D2D"/><rect x="261" y="249" width="30" height="6" rx="3" fill="#E6E2DA"/>
+  <rect x="251" y="270" width="54" height="16" rx="8" fill="#1F6F5C"/>
+  <text x="278" y="281.5" text-anchor="middle" style="font-size:8.5px; font-weight:600; fill:#FFFFFF">Approve</text>
+  <rect x="251" y="302" width="54" height="12" rx="6" fill="none" stroke="#CFC8BC"/>
+
+  <text class="name" x="48" y="372">Describe it once.</text>
+  <text class="sub" x="48" y="394">Then follow, steer, approve,</text>
+  <text class="sub" x="48" y="412">pause or stop it from your</text>
+  <text class="sub" x="48" y="430">Mac or your phone.</text>
+
+  <!-- You -> planner -->
+  <path d="M326,212 C346,212 352,212 372,212" fill="none" stroke="#1F6F5C" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text class="small" x="349" y="200" text-anchor="middle">task</text>
+
+  <!-- ============ PLANNER ============ -->
+  <g filter="url(#shadow)">
+    <rect x="380" y="96" width="256" height="318" rx="16" fill="url(#plannerGlow)" stroke="#1F6F5C" stroke-width="1.6"/>
+  </g>
+  <rect x="398" y="114" width="34" height="34" rx="9" fill="#DDEEE9"/>
+  <text class="mono" x="415" y="136" text-anchor="middle" fill="#1F6F5C">CC</text>
+  <text class="name" x="444" y="128">Planner</text>
+  <text class="small" x="444" y="145">one of your own AI apps</text>
+  <line x1="398" y1="164" x2="618" y2="164" stroke="#DCE9E5"/>
+
+  <circle cx="404" cy="187" r="4.5" fill="#3B6FD8"/>
+  <text x="416" y="191" style="font-size:12.5px; font-weight:650; fill:#26231F">Gemini Deep Research</text>
+  <text class="small" x="416" y="208">find the market evidence</text>
+  <circle cx="404" cy="231" r="4.5" fill="#C8643B"/>
+  <text x="416" y="235" style="font-size:12.5px; font-weight:650; fill:#26231F">Claude Cowork</text>
+  <text class="small" x="416" y="252">draft the recommendation from it</text>
+  <circle cx="404" cy="275" r="4.5" fill="#2D2D2D"/>
+  <text x="416" y="279" style="font-size:12.5px; font-weight:650; fill:#26231F">Kimi</text>
+  <text class="small" x="416" y="296">challenge the draft, second opinion</text>
+  <line x1="398" y1="316" x2="618" y2="316" stroke="#DCE9E5"/>
+
+  <text class="small" x="398" y="338">Hands off whole pieces of work, reads</text>
+  <text class="small" x="398" y="355">what comes back, decides what is next,</text>
+  <text class="small" x="398" y="372">and asks you when it matters.</text>
+  <text x="398" y="396" style="font-size:11.5px; font-weight:650; fill:#1F6F5C">Does none of the work itself.</text>
+
+  <!-- planner -> sessions -->
+  <path d="M640,190 C668,190 672,148 696,148" fill="none" stroke="#1F6F5C" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M640,250 C668,250 672,262 696,262" fill="none" stroke="#1F6F5C" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M640,300 C668,300 672,376 696,376" fill="none" stroke="#1F6F5C" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- ============ SESSIONS ============ -->
+  <!-- Gemini Deep Research -->
+  <g filter="url(#shadow)"><rect x="700" y="96" width="460" height="104" rx="13" fill="#FFFFFF" stroke="#E4E0D8"/></g>
+  <circle cx="716" cy="110" r="3.5" fill="#E8E4DD"/><circle cx="728" cy="110" r="3.5" fill="#E8E4DD"/><circle cx="740" cy="110" r="3.5" fill="#E8E4DD"/>
+  <rect x="716" y="124" width="36" height="36" rx="9" fill="#E6EEFB"/>
+  <text class="mono" x="734" y="147" text-anchor="middle" fill="#3B6FD8">Gd</text>
+  <text class="name" x="766" y="139">Gemini Deep Research</text>
+  <text class="sub" x="766" y="157">its own long search, sources and report</text>
+  <rect x="1066" y="104" width="80" height="22" rx="11" fill="#EEF3EF"/>
+  <text x="1106" y="119" text-anchor="middle" style="font-size:11px; font-weight:600; fill:#4F7A63">✓ finished</text>
+  <text class="small" x="766" y="185">writes</text>
+  <rect x="806" y="171" width="104" height="21" rx="6" fill="#F6F4F0" stroke="#E4E0D8"/>
+  <text class="file" x="816" y="186">evidence.md</text>
+
+  <!-- Claude Cowork -->
+  <g filter="url(#shadow)"><rect x="700" y="210" width="460" height="104" rx="13" fill="#FFFFFF" stroke="#E4E0D8"/></g>
+  <circle cx="716" cy="224" r="3.5" fill="#E8E4DD"/><circle cx="728" cy="224" r="3.5" fill="#E8E4DD"/><circle cx="740" cy="224" r="3.5" fill="#E8E4DD"/>
+  <rect x="716" y="238" width="36" height="36" rx="9" fill="#FAECE4"/>
+  <text class="mono" x="734" y="261" text-anchor="middle" fill="#C8643B">Cw</text>
+  <text class="name" x="766" y="253">Claude Cowork</text>
+  <text class="sub" x="766" y="271">its own tools, context and sub-agents</text>
+  <rect x="1066" y="218" width="80" height="22" rx="11" fill="#EEF3EF"/>
+  <text x="1106" y="233" text-anchor="middle" style="font-size:11px; font-weight:600; fill:#4F7A63">✓ finished</text>
+  <text class="small" x="766" y="299">reads</text>
+  <rect x="802" y="285" width="104" height="21" rx="6" fill="#F6F4F0" stroke="#E4E0D8"/>
+  <text class="file" x="812" y="300">evidence.md</text>
+  <text class="small" x="918" y="299">writes</text>
+  <rect x="958" y="285" width="146" height="21" rx="6" fill="#F6F4F0" stroke="#E4E0D8"/>
+  <text class="file" x="968" y="300">recommendation.md</text>
+
+  <!-- Kimi -->
+  <g filter="url(#shadow)"><rect x="700" y="324" width="460" height="104" rx="13" fill="#FFFFFF" stroke="#E4E0D8"/></g>
+  <circle cx="716" cy="338" r="3.5" fill="#E8E4DD"/><circle cx="728" cy="338" r="3.5" fill="#E8E4DD"/><circle cx="740" cy="338" r="3.5" fill="#E8E4DD"/>
+  <rect x="716" y="352" width="36" height="36" rx="9" fill="#ECEBE8"/>
+  <text class="mono" x="734" y="375" text-anchor="middle" fill="#2D2D2D">Ki</text>
+  <text class="name" x="766" y="367">Kimi</text>
+  <text class="sub" x="766" y="385">a different vendor, an independent view</text>
+  <rect x="1056" y="332" width="90" height="22" rx="11" fill="#E3F0EC"/>
+  <circle cx="1070" cy="343" r="3.5" fill="#1F6F5C"/>
+  <text x="1079" y="347" style="font-size:11px; font-weight:600; fill:#1F6F5C">reviewing</text>
+  <text class="small" x="766" y="413">reads</text>
+  <rect x="802" y="399" width="146" height="21" rx="6" fill="#F6F4F0" stroke="#E4E0D8"/>
+  <text class="file" x="812" y="414">recommendation.md</text>
+  <text class="small" x="960" y="413">writes</text>
+  <rect x="1000" y="399" width="88" height="21" rx="6" fill="#F6F4F0" stroke="#E4E0D8"/>
+  <text class="file" x="1010" y="414">review.md</text>
+
+  <text class="small" x="700" y="452" style="font-style:italic">…or ChatGPT, Grok, GLM, DeepSeek, Claude Code, Codex, Antigravity:</text>
+  <text class="small" x="700" y="469" style="font-style:italic">whichever apps you pay for, and more as people add them.</text>
+
+  <!-- ============ FOLDER ============ -->
+  <rect x="40" y="496" width="1120" height="116" rx="16" fill="#F8F5EF" stroke="#CFC8BC" stroke-dasharray="5 5"/>
+  <path d="M62,516 h14 l5,6 h21 a3,3 0 0 1 3,3 v19 a3,3 0 0 1 -3,3 h-37 a3,3 0 0 1 -3,-3 v-25 a3,3 0 0 1 3,-3 z" fill="#E9C46A" opacity="0.9"/>
+  <text class="name" x="116" y="530">Your folder</text>
+  <text class="sub" x="116" y="548">Ordinary files. Each session reads the exact version the last one wrote.</text>
+
+  <g>
+    <rect x="62" y="566" width="150" height="28" rx="8" fill="#FFFFFF" stroke="#E4E0D8"/>
+    <text class="file" x="74" y="585">proposals.pdf</text>
+    <text class="small" x="178" y="584">you</text>
+    <text x="224" y="585" style="font-size:14px; fill:#9A9184">→</text>
+    <rect x="244" y="566" width="150" height="28" rx="8" fill="#FFFFFF" stroke="#E4E0D8"/>
+    <text class="file" x="256" y="585">evidence.md</text>
+    <rect x="356" y="572" width="28" height="16" rx="5" fill="#E6EEFB"/>
+    <text x="370" y="584" text-anchor="middle" style="font-size:10px; font-weight:700; fill:#3B6FD8">Gd</text>
+    <text x="406" y="585" style="font-size:14px; fill:#9A9184">→</text>
+    <rect x="426" y="566" width="196" height="28" rx="8" fill="#FFFFFF" stroke="#E4E0D8"/>
+    <text class="file" x="438" y="585">recommendation.md</text>
+    <rect x="584" y="572" width="28" height="16" rx="5" fill="#FAECE4"/>
+    <text x="598" y="584" text-anchor="middle" style="font-size:10px; font-weight:700; fill:#C8643B">Cw</text>
+    <text x="634" y="585" style="font-size:14px; fill:#9A9184">→</text>
+    <rect x="654" y="566" width="132" height="28" rx="8" fill="#FFFFFF" stroke="#E4E0D8"/>
+    <text class="file" x="666" y="585">review.md</text>
+    <rect x="748" y="572" width="28" height="16" rx="5" fill="#ECEBE8"/>
+    <text x="762" y="584" text-anchor="middle" style="font-size:10px; font-weight:700; fill:#2D2D2D">Ki</text>
+  </g>
+
+  <!-- files return to the planner; sessions write to the folder -->
+  <path d="M508,494 V420" fill="none" stroke="#9A9184" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#arrowGray)"/>
+  <text class="small" x="518" y="462">results come back</text>
+  <path d="M1124,436 V490" fill="none" stroke="#9A9184" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#arrowGray)"/>
+  <path d="M164,440 V490" fill="none" stroke="#9A9184" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#arrowGray)"/>
+  <text class="small" x="174" y="474">your inputs</text>
+</svg>

@@ -1,0 +1,35 @@
+{
+  "name": "native-ai-coordinator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source, local-first desktop app that runs one task across the AI apps you already use (ChatGPT, Claude, Gemini, Grok, Kimi, GLM, DeepSeek, Claude Code, Codex, Antigravity): an AI subscription coordinator. A planner you pick hands work to whole sessions in those products and decides what comes next; results pass between them as files. Drive it from your phone. No API keys.",
+  "keywords": [
+    "ai-agents",
+    "multi-agent",
+    "agent-orchestration",
+    "llm",
+    "ai-subscription",
+    "subscription-coordinator",
+    "chatgpt",
+    "claude",
+    "claude-code",
+    "codex",
+    "gemini",
+    "deep-research",
+    "grok",
+    "deepseek",
+    "kimi",
+    "antigravity",
+    "no-api-key",
+    "local-first",
+    "desktop-app",
+    "macos"
+  ],
+  "license": "Apache-2.0",
+  "author": "Native AI Coordinator contributors",
+  "scripts": {
+    "check": "npm run typecheck && npm test",
+    "test": "npm test --prefix native-ai",
+    "typecheck": "npm run typecheck --prefix native-ai"
+  }
+}

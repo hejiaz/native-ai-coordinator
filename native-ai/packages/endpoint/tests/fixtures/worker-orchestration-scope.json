@@ -1,0 +1,15 @@
+{
+  "recordedDate": "2026-11-12",
+  "objective": "Calculate 12 + 7 + 5. Reply with the numerical total first, followed by exactly one sentence showing the calculation. Do not include any additional commentary.",
+  "instructions": [
+    {
+      "revision": 1,
+      "text": "Delegate exactly one ordinary Chat worker step to add 12 + 7 + 5. The worker should reply with the total followed by one sentence showing its calculation. After collecting that worker’s complete reply as a file, finish with the result and cite the collected reply file. This is a handoff check: do not answer directly before the worker runs. Use no web search or Research, no local commands, and no additional workers or follow-up turns. Budget is three native turns total: your initial plan, one worker reply, your finish.",
+      "createdAt": "2026-11-12T21:27:53.164Z"
+    }
+  ],
+  "constraints": [
+    "Do not perform purchases, send messages, trades, transfers, treatment changes, application submissions, or destructive external operations without an exact provider-owned confirmation that the user explicitly approves. If no such native confirmation is available, stop before execution and report the action as blocked."
+  ],
+  "nativeReply": "Unable to complete the requested handoff because no ordinary Chat worker delegation capability is available. No worker reply file was collected, so I cannot cite one."
+}

@@ -1,0 +1,22 @@
+{
+  "capture": "From a live task, 2026-11-08: the user's notes (synthetic) and the planner's first parsed proposal. The test adapter stands in for the provider; nothing is sent.",
+  "sourceTaskId": "desktop-62509-aeefc351-55a3-4d2f-81ed-c605540bcbd7:task-e904433b-b640-41af-89bc-3687eec76d3d",
+  "selectedArtifactId": "artifact:user:8e76e449146e5594bc36b596054a1deb348f73b9e17dbacacb1c948408492232",
+  "relativePath": "my-notes.md",
+  "revision": "9f107d3de0793384b3182eb62b062af0817fd58ac3f8867c5a14a7c823316d08",
+  "notes": "# Notes for the lab meeting\n\nQuestion I keep getting asked: when an animal gets better at a task, is that because the brain area \"represents\" the\nstimulus better, or because something downstream reads it out better? And the reverse: can the representation change\nwhile performance stays the same?\n\nWhen I say \"representation\" here I mean the stimulus or task encoding in the recorded population (tuning, population\ncode). I don't mean the decision variable or the read-out weights.\n\nI need something I can cite in the meeting, so the sources have to be real and actually say what's claimed.\n",
+  "goal": "Read my-notes.md. Does the literature distinguish representational change from behavioral improvement? One page with sources I can cite. Also provide a PDF copy.",
+  "decision": {
+    "kind": "send",
+    "steps": [
+      {
+        "to": "openai/deep_research",
+        "instruction": "Produce a rigorous, one-page scholarly brief (approximately 400\u2013550 words, excluding references) answering: Does the literature distinguish changes in neural stimulus/task representation from improvements in behavioral performance? Use the supplied my-notes.md as the authoritative framing. In particular, 'representation' means stimulus or task encoding within a recorded neural population (e.g., neuronal tuning, selectivity, population codes, stimulus information), explicitly excluding decision variables and downstream readout weights. Address both directions of dissociation: (1) behavioral learning or improvement without measurable improvement in the recorded representation, potentially due to changes in downstream readout or decision circuitry; and (2) representational changes without corresponding behavioral improvement. Distinguish direct experimental evidence from interpretations and model-based explanations. Prioritize relevant primary research in perceptual learning and systems neuroscience, such as Law and Gold (2008), Schoups et al. (2001), and Dosher and Lu's perceptual learning work, but include these only if the actual papers support the specific claims. Explain the importance of recording site, population coverage, task relevance, measurement sensitivity, and causal inference. Make clear that stable recorded representations do not establish that all upstream representations remain unchanged. Organize the brief with a clear answer, compact discussion of evidence in both directions, and a short synthesis suitable for a neuroscience lab meeting. Provide 5\u20138 real, independently verifiable references with full authorship or standard scholarly author listing, year, paper title, journal, and DOI or stable publisher URL. Verify each paper's existence and its relevance to the exact claim cited; do not invent citations or overstate experimental conclusions. Use numbered inline citations tied precisely to the reference list. Deliver the finished brief, not a research plan or general survey, and provide the platform's downloadable PDF export as requested. Keep the final brief genuinely one page by prioritizing concise prose and compact references.",
+        "inputs": [
+          "my-notes.md"
+        ]
+      }
+    ],
+    "plan": "- Read the supplied notes and preserve the precise distinction between recorded neural representation and downstream readout.\n- Use Deep Research to verify primary literature, resolve both directions of dissociation, and produce a citation-ready one-page synthesis.\n- Deliver the brief and its PDF export."
+  }
+}

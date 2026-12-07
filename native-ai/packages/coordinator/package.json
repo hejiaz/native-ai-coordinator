@@ -1,0 +1,17 @@
+{
+  "name": "@native-ai/coordinator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Guarded dispatch preparation, durable native routing, and restart recovery. Attempt-lifecycle reconciliation with single-transport ownership (no double-send); planner dispatch actions chain native surfaces through revision-pinned workspace artifacts. Orchestrates endpoints; never authors a worker's answer.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@native-ai/shared": "*",
+    "@native-ai/workspace": "*",
+    "@native-ai/endpoint": "*",
+    "@native-ai/policy": "*",
+    "@native-ai/routing": "*"
+  }
+}

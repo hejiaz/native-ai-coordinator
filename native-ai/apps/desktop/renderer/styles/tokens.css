@@ -1,0 +1,80 @@
+/* The one token set: a white canvas and rail, the team stage as the only tinted region, one teal accent meaning
+ * "you can act" or "it is moving", and amber only for needs-you, uncertain and stale, always with words. Each token is
+ * declared once: a colour carries its light and dark value together, and a chosen theme only picks the scheme. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #141716);
+  --rail: light-dark(#ffffff, #101312);
+  --stage: light-dark(#f5f6f4, #1b201e);
+  --stage-past: light-dark(#f1f4f6, #1a1f23);
+  --surface: light-dark(#ffffff, #222826);
+  --raised: light-dark(#ffffff, #2e3532);
+  --sunken: light-dark(#f0f1ef, #282e2b);
+  --hover: light-dark(#eef0ed, #2a302d);
+  --scrim: light-dark(rgb(20 24 22 / 28%), rgb(0 0 0 / 45%));
+  --ink: light-dark(#1c2220, #e7eae8);
+  --ink-2: light-dark(#4d5652, #b0b8b4);
+  --ink-3: light-dark(#687069, #8f9794);
+  --line: light-dark(#e4e7e3, #2c322f);
+  --line-2: light-dark(#d1d6d1, #3b423e);
+  --card-line: light-dark(#c4cbc5, #3d4541);
+  --edge: light-dark(#b9c0bb, #56605b);
+  --edge-dim: light-dark(#e0e3df, #2f3633);
+  --accent: light-dark(#2c6e67, #7fc6bb);
+  --accent-soft: light-dark(#e6f0ee, #1c2f2c);
+  --accent-line: light-dark(#9fc5bf, #3d6a64);
+  --on-accent: light-dark(#ffffff, #0c1d1a);
+  --attn: light-dark(#8a5d0c, #e4b862);
+  --attn-dot: light-dark(#b87b10, #e4b862);
+  --attn-ring: light-dark(#d9a43c, #c99a3e);
+  --attn-halo: light-dark(rgb(217 164 60 / 20%), rgb(201 154 62 / 18%));
+  --attn-soft: light-dark(#fcf5e6, #2a2416);
+  --attn-line: light-dark(#e6cd95, #5c4a24);
+  --danger: light-dark(#a8423d, #ef8b84);
+  --danger-line: light-dark(#e2b4b0, #6b3a36);
+  --done: light-dark(#3f845a, #86cfa0);
+  --focus: 0 0 0 3px light-dark(rgb(44 110 103 / 22%), rgb(127 198 187 / 25%));
+  --lift: 0 10px 24px -10px light-dark(rgb(28 34 32 / 22%), rgb(0 0 0 / 60%)),
+    0 2px 4px light-dark(rgb(28 34 32 / 4%), rgb(0 0 0 / 20%));
+  --panel-shadow: -14px 0 36px light-dark(rgb(28 34 32 / 7%), rgb(0 0 0 / 30%));
+  --float-shadow: 0 10px 30px light-dark(rgb(28 34 32 / 10%), rgb(0 0 0 / 40%));
+  --dialog-shadow: 0 24px 64px light-dark(rgb(28 34 32 / 18%), rgb(0 0 0 / 55%));
+  --scroll-edge: light-dark(rgb(28 34 32 / 16%), rgb(0 0 0 / 60%));
+  --mono-openai-bg: light-dark(#e4efea, #1d302a);
+  --mono-openai: light-dark(#2f7461, #8fd0b9);
+  --mono-anthropic-bg: light-dark(#f0eaf7, #2b2638);
+  --mono-anthropic: light-dark(#6f4f93, #c6b6ec);
+  --mono-google-bg: light-dark(#e5ecf7, #1e2a3d);
+  --mono-google: light-dark(#3a64b4, #9dbcf0);
+  --mono-deepseek-bg: light-dark(#e7e9f8, #22263f);
+  --mono-deepseek: light-dark(#4458c0, #a9b5f2);
+  --mono-moonshot-bg: light-dark(#ecefee, #29302d);
+  --mono-moonshot: light-dark(#4d5652, #c3cbc7);
+
+  /* The OS stack; on a Linux host it falls through to Noto, with Latin punctuation swapped in. */
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Calm Punctuation", "Noto Sans CJK SC",
+    "Noto Sans", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, "Source Code Pro", monospace;
+  /* Five sizes; hierarchy below the title comes from weight and the three ink tones. */
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-title: 22px;
+  --r-sm: 8px;
+  --r: 12px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+  /* Spacing rhythm: an 8 px grid, with a 4 px half step for tight insets. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+}
+
+:root[data-theme='dark'] { color-scheme: dark; }
+:root[data-theme='light'] { color-scheme: light; }

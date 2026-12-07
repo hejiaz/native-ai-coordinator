@@ -1,0 +1,39 @@
+{
+  "session": {
+    "sessionId": "desktop-44281-167d5850-7a5a-43fc-a3b5-1abb9ef44cc3:session-7e6b86ee-26d0-4a4c-ace9-36658f8c676a",
+    "controlRevision": 3,
+    "purpose": "worker",
+    "requested": {
+      "targetId": "account:88b93ad15dc4d2e902945acc030e0874/browser-target:ed87944dbc62591c9440966664c88f1d#provider_default",
+      "surfaceId": "account:88b93ad15dc4d2e902945acc030e0874/browser-target:ed87944dbc62591c9440966664c88f1d",
+      "key": {
+        "providerId": "openai",
+        "accountBindingId": "account:88b93ad15dc4d2e902945acc030e0874",
+        "nativeModeId": "deep_research",
+        "modelId": "provider_default",
+        "effortId": "provider_default"
+      }
+    },
+    "nativeLocator": "pending-first-turn",
+    "observedModel": null,
+    "observedEffort": null,
+    "evidence": "control_observed",
+    "workspaceBindingIds": [
+      "workspace:91df4a19-c051-4c99-b5b1-6e565d011a59"
+    ],
+    "state": "ready",
+    "controllerInstanceId": "desktop-44281-167d5850-7a5a-43fc-a3b5-1abb9ef44cc3",
+    "updatedAt": "2026-11-20T04:22:56.178Z",
+    "observedAccountAlias": "Hejia Zhang"
+  },
+  "activeTurn": {
+    "attemptId": "desktop-44281-167d5850-7a5a-43fc-a3b5-1abb9ef44cc3:attempt-0befebc7-566d-40fa-85b9-6ec33b96957d",
+    "sessionId": "desktop-44281-167d5850-7a5a-43fc-a3b5-1abb9ef44cc3:session-7e6b86ee-26d0-4a4c-ace9-36658f8c676a",
+    "state": {
+      "delivery": "prepared",
+      "turn": "not_started",
+      "artifact": "pending"
+    }
+  },
+  "observation": "Existing Nov20 paused task, prepared unsent turn. Native UI More menu showed Check again and Detach but no Cancel this turn on Nov23."
+}

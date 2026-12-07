@@ -1,0 +1,17 @@
+{
+  "captureDate": "2026-11-08 Pacific",
+  "scope": "Two sanitized copies of one ChatGPT Deep research exchange, taken together: expanded in the tab that held it, collapsed in a newly opened tab.",
+  "sanitization": "One deterministic mapping across both copies. Text and identifiers anonymized; scripts and state removed; the report iframe replaced at its position by an about:blank placeholder. The cross-origin report body comes from a frame-reader stub.",
+  "nativeObservations": {
+    "expanded": "The tab that held the exchange: activity aria-expanded=true, a start-only acknowledgment and no Deep research iframe; a DIL frame only in the whole-page inventory.",
+    "collapsed": "A newly opened read-only tab on the same conversation: activity aria-expanded=false, the completed Deep research iframe present. This HTML is that new view, not the first tab after a collapse.",
+    "originalControl": "In the first tab, one collapse of the activity from outside the app was followed by the completed report iframe, with no reload and no new send (seen in the page's accessibility tree). That tab's HTML after the collapse is not part of this pair."
+  },
+  "rawMainSha256": {
+    "expanded": "6a989ad846712cdb8c8e01daf93a0def50b570e859a2e317f4da6ee6fba034a4",
+    "collapsed": "b7bd3998d0d3b9e71fd720e77776bb775ba03bdec4fb6cf3215cd7c85e3eb11a"
+  },
+  "qualification": "The pair pins opposite disclosure and report-presence states. A click handler in the replay swaps in the collapsed copy; it does not reproduce the page's own runtime.",
+  "originalCollapseAccessibilityCaptureSha256": "5b6f989ffed8c6587818745b5ac3e54303ee5dff078bebeaf220c07092bae535",
+  "originalCollapseObservedAt": "2026-11-09T05:13:09.188Z"
+}

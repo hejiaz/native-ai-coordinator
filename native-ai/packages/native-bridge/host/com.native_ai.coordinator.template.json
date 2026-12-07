@@ -1,0 +1,7 @@
+{
+  "name": "com.native_ai.coordinator",
+  "description": "Native AI Coordinator authenticated browser bridge",
+  "path": "__ABSOLUTE_NATIVE_HOST_PATH__",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://__EXTENSION_ID__/"]
+}

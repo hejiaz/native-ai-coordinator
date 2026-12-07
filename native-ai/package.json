@@ -1,0 +1,34 @@
+{
+  "name": "native-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Native AI Coordinator product code: the Electron desktop app, coordinator, policy, routing, endpoint adapters, browser-extension bridge and workspace tools.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "apps/desktop",
+    "packages/shared",
+    "packages/workspace",
+    "packages/routing",
+    "packages/policy",
+    "packages/endpoint",
+    "packages/coordinator",
+    "packages/native-bridge"
+  ],
+  "scripts": {
+    "check": "npm run typecheck && npm test",
+    "smoke": "node packages/endpoint/smoke.ts",
+    "test": "node --test \"packages/*/test/*.test.ts\" \"packages/*/tests/*.test.ts\" \"packages/*/tests/*.test.js\" \"apps/*/tests/*.test.ts\"",
+    "test:desktop": "node --test \"apps/desktop/tests/*.test.ts\"",
+    "test:chrome": "node --test --test-concurrency=1 \"packages/native-bridge/tests/chrome/*.test.js\"",
+    "build:desktop": "npm run build --workspace @native-ai/desktop",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/desktop/tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "24.3.0",
+    "typescript": "5.9.2"
+  },
+  "overrides": {
+    "@electron/node-gyp": "10.2.0-electron.2"
+  }
+}

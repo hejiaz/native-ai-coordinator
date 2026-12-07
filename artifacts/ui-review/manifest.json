@@ -1,0 +1,640 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-16T21:54:48Z",
+  "renderer": "real Vite development renderer with deterministic fake-provider fixtures",
+  "review": {
+    "status": "reviewed",
+    "checks": [
+      "hierarchy",
+      "alignment",
+      "spacing",
+      "text_density",
+      "clipping",
+      "contrast",
+      "misleading_affordances",
+      "cross_theme_parity",
+      "keyboard_navigation",
+      "drawer_focus_trap",
+      "viewport_overflow",
+      "phone_tap_targets",
+      "model_notes_editor",
+      "remote_install_manifest",
+      "state_words_and_marks",
+      "panel_focus_and_fading",
+      "replay_offers_nothing_live",
+      "stale_input_named_on_card",
+      "phone_safe_area_insets"
+    ],
+    "limitation": "Offline visual reference only: rendered from sample data in Chromium, not from a packaged build, a live provider or a phone."
+  },
+  "screenshots": [
+    {
+      "state": "get-started",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "get-started-light-1440x900.png",
+      "sha256": "0ef7d79179fe2ea07b72142f4d5e72ccefb57501afb4e67ae94dd571672b8fa7"
+    },
+    {
+      "state": "get-started",
+      "theme": "dark",
+      "width": 1024,
+      "height": 700,
+      "file": "get-started-dark-1024x700.png",
+      "sha256": "721d0876a4331c801e092266bbe05b665137b80bb591fc5a7dfd387410db11eb"
+    },
+    {
+      "state": "get-started-accounts",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "get-started-accounts-dark-1440x900.png",
+      "sha256": "00ba2b1f81e21977715cb9b78f70fb128c6d6b91d9873f1ed9e31977f7b02ba6"
+    },
+    {
+      "state": "get-started-accounts",
+      "theme": "light",
+      "width": 1024,
+      "height": 700,
+      "file": "get-started-accounts-light-1024x700.png",
+      "sha256": "14eba4bf299acc5104caa301ac6e27083257612334e4bd4649e2b54ad23e37b9"
+    },
+    {
+      "state": "get-started-none",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "get-started-none-light-1440x900.png",
+      "sha256": "74fad0ce9910f4a3a40d2ae5ffa60afd54707f7646c04f4002058cdd1a080189"
+    },
+    {
+      "state": "get-started-none",
+      "theme": "dark",
+      "width": 1024,
+      "height": 700,
+      "file": "get-started-none-dark-1024x700.png",
+      "sha256": "207f4760ab97eb5f942b44e3293606c687e2b13b8f9fb3315d9352088b6fd7ea"
+    },
+    {
+      "state": "new-task",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "new-task-dark-1440x900.png",
+      "sha256": "a9df60aada64873c2eaba8ba745afb3ce8a2b29ebbf4911380b843b7ff7a50db"
+    },
+    {
+      "state": "new-task",
+      "theme": "light",
+      "width": 1024,
+      "height": 700,
+      "file": "new-task-light-1024x700.png",
+      "sha256": "ad6f580d47ac92861260160bdeb68fbe282778d09e4415d1329d35ab0f2b28cf"
+    },
+    {
+      "state": "parallel",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "parallel-light-1440x900.png",
+      "sha256": "2e94be8c6a8314582e304eb8ef802082a82feb8558ff2629ca49d91a1e7182c8"
+    },
+    {
+      "state": "parallel",
+      "theme": "dark",
+      "width": 1024,
+      "height": 700,
+      "file": "parallel-dark-1024x700.png",
+      "sha256": "8b7b35a11be1cc6e50f79dad7fc55b57f08b812854f8f8a3d77edbd54a71d86b"
+    },
+    {
+      "state": "build-review",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "build-review-dark-1440x900.png",
+      "sha256": "6c96739747703b06c87eed23c88a8e42cb73f311aab7546db2af1c5139edb085"
+    },
+    {
+      "state": "build-review",
+      "theme": "light",
+      "width": 1024,
+      "height": 700,
+      "file": "build-review-light-1024x700.png",
+      "sha256": "712199067e5bae02c2d7cb6fec07efb378cc09074e173f280ff86a3a5eef43a6"
+    },
+    {
+      "state": "allowance",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "allowance-light-1440x900.png",
+      "sha256": "481a32c67b3b96329e6b601ce72a861b1d146c792395cdb84c57f186962caeae"
+    },
+    {
+      "state": "allowance",
+      "theme": "dark",
+      "width": 1024,
+      "height": 700,
+      "file": "allowance-dark-1024x700.png",
+      "sha256": "69b3b428dab82e34754acb6b9ab00d99101e29b3daea1104e5ed1f326c8341bf"
+    },
+    {
+      "state": "approval",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "approval-dark-1440x900.png",
+      "sha256": "9476ee89e498c8826f960d3f482b70389806bf30f68fe7bedd0cc4d772807f96"
+    },
+    {
+      "state": "approval",
+      "theme": "light",
+      "width": 1024,
+      "height": 700,
+      "file": "approval-light-1024x700.png",
+      "sha256": "e5dd33d76d7cb371307bc893174913c52b38ac42db80ff03f45defd2dbc99b57"
+    },
+    {
+      "state": "settings",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "settings-light-1440x900.png",
+      "sha256": "7568096ad8f3045139b3bda178e7d4d1bc34181bf2137278872ad3fd65b9a420"
+    },
+    {
+      "state": "settings",
+      "theme": "dark",
+      "width": 1024,
+      "height": 700,
+      "file": "settings-dark-1024x700.png",
+      "sha256": "35ae7257ddced42bf12a1a28bc809e507d5d33887351bfc795b35f205544eec1"
+    },
+    {
+      "state": "accounts",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "accounts-dark-1440x900.png",
+      "sha256": "aee3d1a17c8473b0aa7359ae84f9ba103215c56b0cd542dc848f4c8bfa81dcd7"
+    },
+    {
+      "state": "accounts",
+      "theme": "light",
+      "width": 1024,
+      "height": 700,
+      "file": "accounts-light-1024x700.png",
+      "sha256": "0b186d83018aaf6571d071f1d861bfb986d946acd8e3d703e23b59bef71eaf11"
+    },
+    {
+      "state": "accounts-no-workspace",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "accounts-no-workspace-light-1440x900.png",
+      "sha256": "57e75d1ad674ace8c1626833c5d874ea4c8e9dbef07a1a98017280cbfdf55faf"
+    },
+    {
+      "state": "accounts-no-workspace",
+      "theme": "dark",
+      "width": 1024,
+      "height": 700,
+      "file": "accounts-no-workspace-dark-1024x700.png",
+      "sha256": "d1622d30048fc65df98764278e16b3b8b7c75923c98f98951fba770e1daa0914"
+    },
+    {
+      "state": "loading",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "loading-dark-1440x900.png",
+      "sha256": "d1ee53f0ed472ba82158bda34c04846cabfca6807baa45362c153b166975d566"
+    },
+    {
+      "state": "loading",
+      "theme": "light",
+      "width": 1024,
+      "height": 700,
+      "file": "loading-light-1024x700.png",
+      "sha256": "68479df2ea81cabf5ad07d8dd5563b5c8f6730b50a77a1c5d965bf3b575c6b39"
+    },
+    {
+      "state": "recovery",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "recovery-light-1440x900.png",
+      "sha256": "51f90a47f65590ed11a0c8339e0e4aad1d65e7c33d9fed3813bf1e7fe1eb49e1"
+    },
+    {
+      "state": "recovery",
+      "theme": "dark",
+      "width": 1024,
+      "height": 700,
+      "file": "recovery-dark-1024x700.png",
+      "sha256": "9bc0ae23a213f83b9a82f17cb71c82c6059929722eaaff95202eec0ab9ba2043"
+    },
+    {
+      "state": "error",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "error-dark-1440x900.png",
+      "sha256": "cef9b5f39cc8ab08645a0f0f97d082a4802d4a6946303ce6d3ecce2af50d4773"
+    },
+    {
+      "state": "error",
+      "theme": "light",
+      "width": 1024,
+      "height": 700,
+      "file": "error-light-1024x700.png",
+      "sha256": "dedcc1126662a46dff745243e5e2b3493ae60259cbdda50bc29ab7bcb1988e35"
+    },
+    {
+      "state": "running",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "running-light-1440x900.png",
+      "sha256": "50348954b1361e0a77c81262d09be9c6b7a5a87821b71ceb38954e72f15739da"
+    },
+    {
+      "state": "running",
+      "theme": "dark",
+      "width": 1024,
+      "height": 700,
+      "file": "running-dark-1024x700.png",
+      "sha256": "7c466b1154b8173915d7bc4708979e85f5f9fb8de41fd7933a70568c989a508e"
+    },
+    {
+      "state": "seat-panel",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "seat-panel-dark-1440x900.png",
+      "sha256": "ad0f55e05318012ef938563bc17847d123fa9275216f7e09f49c17d9e87b04f4"
+    },
+    {
+      "state": "seat-panel",
+      "theme": "light",
+      "width": 1024,
+      "height": 700,
+      "file": "seat-panel-light-1024x700.png",
+      "sha256": "68ad775865438ef8a61fb199192664c483c88187e60d17e7e197a867e762d79a"
+    },
+    {
+      "state": "replay",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "replay-light-1440x900.png",
+      "sha256": "e1716278960c4547a3c1d1515582170620474fa82b8dc4cceaafc7e5bc60f128"
+    },
+    {
+      "state": "replay",
+      "theme": "dark",
+      "width": 1024,
+      "height": 700,
+      "file": "replay-dark-1024x700.png",
+      "sha256": "1c806c5fe2b52bd13922d36f1f7062c055fa2efe28c75492419bd96e21f307eb"
+    },
+    {
+      "state": "many-seats",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "many-seats-dark-1440x900.png",
+      "sha256": "d10a59d15f8fec0528cd2177644ee90da4dd8ed7eca7e033bb860c0b91b0b0e2"
+    },
+    {
+      "state": "many-seats",
+      "theme": "light",
+      "width": 1024,
+      "height": 700,
+      "file": "many-seats-light-1024x700.png",
+      "sha256": "f23ba4e9b97b870b3a7c5dc07b98b099820bb47f1d996a9e8b2554c6c5571d9d"
+    },
+    {
+      "state": "outcome-unknown",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "outcome-unknown-light-1440x900.png",
+      "sha256": "59fed7459cfeb04791d11b4201f9cce944d2e8a610a25d7bf49d591fa56e8fab"
+    },
+    {
+      "state": "outcome-unknown",
+      "theme": "dark",
+      "width": 1024,
+      "height": 700,
+      "file": "outcome-unknown-dark-1024x700.png",
+      "sha256": "88750179c1e9022ab346d596e7b9a195f302eb0c9ae0b65e981b950f063bbd13"
+    },
+    {
+      "state": "failed",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "failed-dark-1440x900.png",
+      "sha256": "d56e4ecdc31871f7e8810b56262d2ab36d3f2ba5e496486acf3fa9f19d27e83b"
+    },
+    {
+      "state": "failed",
+      "theme": "light",
+      "width": 1024,
+      "height": 700,
+      "file": "failed-light-1024x700.png",
+      "sha256": "833ac60249fd8bac33e536c92f06d0496dee4aa82b7cc76ebd9f8008385d4191"
+    },
+    {
+      "state": "dispatch",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "dispatch-light-1440x900.png",
+      "sha256": "e50686737a42dfe1769d385c83ddb97189b858bc952c55c7d6066622cb5415eb"
+    },
+    {
+      "state": "dispatch",
+      "theme": "dark",
+      "width": 1024,
+      "height": 700,
+      "file": "dispatch-dark-1024x700.png",
+      "sha256": "b0d6ea6a4281184f63b0fb5d9cdbf5113115c4c55ac7ce6f5a3f397666e94c7b"
+    },
+    {
+      "state": "stopping",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "stopping-dark-1440x900.png",
+      "sha256": "a1d38e0b48b12e95f1476a94a405d0281fc7a454011fa55f0a0f34829b17eb50"
+    },
+    {
+      "state": "stopping",
+      "theme": "light",
+      "width": 1024,
+      "height": 700,
+      "file": "stopping-light-1024x700.png",
+      "sha256": "484b0f84f44d02c38f6815bcd74741bce43c0e1ab7b6837e3050ac4e2848963b"
+    },
+    {
+      "state": "stopped",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "stopped-light-1440x900.png",
+      "sha256": "5b132bce52c4ae56bab42fcd92c5f7d8e93f08cf629904f7cf915b1f68e30b2a"
+    },
+    {
+      "state": "stopped",
+      "theme": "dark",
+      "width": 1024,
+      "height": 700,
+      "file": "stopped-dark-1024x700.png",
+      "sha256": "db296703c70bb1c48de589c2489e1b6fbfaa00a3ca5a2c1857f3b0558eca0887"
+    },
+    {
+      "state": "discussion",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "discussion-dark-1440x900.png",
+      "sha256": "5131852d360614e14d069d023965c3bcecd00f620663ee6e659b22a7ac7950da"
+    },
+    {
+      "state": "discussion",
+      "theme": "light",
+      "width": 1024,
+      "height": 700,
+      "file": "discussion-light-1024x700.png",
+      "sha256": "473debb88668ff9d9ffb018a6740de0f1cb267d2a3b10b87744dcacf9fff9f2c"
+    },
+    {
+      "state": "planner-question",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "planner-question-light-1440x900.png",
+      "sha256": "313a861db31f17b0ed3c3b5f55921ff4532d7cea0e8af25cf1db82bc368f587f"
+    },
+    {
+      "state": "planner-question",
+      "theme": "dark",
+      "width": 1024,
+      "height": 700,
+      "file": "planner-question-dark-1024x700.png",
+      "sha256": "e6253e21024a61e2b3e77c58d2f684b1985a2365a27f17724032d5fe03bde575"
+    },
+    {
+      "state": "finished",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "finished-dark-1440x900.png",
+      "sha256": "3ea35bd62c5a4c998002ba13df36e7b3853e50d7b8c36aa843ec524a3117f2c1"
+    },
+    {
+      "state": "finished",
+      "theme": "light",
+      "width": 1024,
+      "height": 700,
+      "file": "finished-light-1024x700.png",
+      "sha256": "3842d75e8ff8d5d2ee719e672ce11f0a472dcf28cc8a30de3c888db247011758"
+    },
+    {
+      "state": "task-failed",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "file": "task-failed-light-1440x900.png",
+      "sha256": "4267f8e61242ce286acd42a73cea5076b0da8629ecb1bcf38cd69004a2b6a0b5"
+    },
+    {
+      "state": "task-failed",
+      "theme": "dark",
+      "width": 1024,
+      "height": 700,
+      "file": "task-failed-dark-1024x700.png",
+      "sha256": "92dbd2d804951765f8ce58a6551dad31a4a1c674ace4cd883d5e6d32c53a3e00"
+    },
+    {
+      "state": "long-timeline",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "file": "long-timeline-dark-1440x900.png",
+      "sha256": "00e7db0050f27c723d37a1a4d0824a5cf1250dbae29e028661848c7016b3d379"
+    },
+    {
+      "state": "long-timeline",
+      "theme": "light",
+      "width": 1024,
+      "height": 700,
+      "file": "long-timeline-light-1024x700.png",
+      "sha256": "8218c3085189aa1b59db75fa151fa0a95727095959f9587700fc38831719cd87"
+    },
+    {
+      "state": "new-task",
+      "theme": "light",
+      "width": 1200,
+      "height": 800,
+      "file": "new-task-light-1200x800.png",
+      "sha256": "cb3eddd60204b923496266ff06323b8e4460fe6db3349a2178d42e1e2c20f9ce"
+    },
+    {
+      "state": "settings",
+      "theme": "light",
+      "width": 1200,
+      "height": 800,
+      "file": "settings-light-1200x800.png",
+      "sha256": "0e85da1eeb7cbea63601c90be2b81ad0cdb092741ace158960f789ad2acca364"
+    },
+    {
+      "state": "new-task",
+      "theme": "dark",
+      "width": 1200,
+      "height": 800,
+      "file": "new-task-dark-1200x800.png",
+      "sha256": "37f30d622b521ccafde8524c475d2ab75968f9580bd926b0a7aae3e97b064a80"
+    },
+    {
+      "state": "settings",
+      "theme": "dark",
+      "width": 1200,
+      "height": 800,
+      "file": "settings-dark-1200x800.png",
+      "sha256": "a0a1d36e982c522a50ad2332079bb5e4e2912af10b58d65f594b3783065df773"
+    },
+    {
+      "state": "remote-tasks",
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "file": "remote-tasks-light-390x844.png",
+      "sha256": "20786c17796c3047e992f868f3c86bebb20cb9f1707393212382a86be679439e"
+    },
+    {
+      "state": "remote-task",
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "file": "remote-task-light-390x844.png",
+      "sha256": "931103d346287edc4be0aff6891f02836ff6a55997a4107f7e36b5a7dce766c1"
+    },
+    {
+      "state": "remote-approvals",
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "file": "remote-approvals-light-390x844.png",
+      "sha256": "6a3ec8d5fa49f6f8db0d8405bf3aca4d07418cb8c53b07441881b026dfd26acf"
+    },
+    {
+      "state": "remote-tasks",
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "file": "remote-tasks-dark-390x844.png",
+      "sha256": "9589d95e34bdd04f70cc00b087d00e6d3eeb51c0f87bb7d375e65b91a325ab4e"
+    },
+    {
+      "state": "remote-task",
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "file": "remote-task-dark-390x844.png",
+      "sha256": "4468c57688584a93e897ef97b7a5f1fd2b4ced196b87b80fd43c77ff40a57d14"
+    },
+    {
+      "state": "remote-approvals",
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "file": "remote-approvals-dark-390x844.png",
+      "sha256": "677ae97886096237408d8753ea462160c13fc195232aef508bf98a56cdae3942"
+    },
+    {
+      "state": "remote-unreachable",
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "file": "remote-unreachable-light-390x844.png",
+      "sha256": "f64fc372e3aadaf6841b7733a4e6cb2e4e8293cef3c97e1c0543497c3f35da91"
+    },
+    {
+      "state": "remote-pairing",
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "file": "remote-pairing-dark-390x844.png",
+      "sha256": "bd432ffc4cc7276d83f23e0fb0692c82b5eddd62cb86f929411688618a2f600d"
+    },
+    {
+      "state": "remote-iphone",
+      "theme": "light",
+      "width": 393,
+      "height": 695,
+      "file": "remote-iphone-light-393x695.png",
+      "sha256": "08de8477dc4765ccb1d15cbf887f56f1b2bf15126fef0e1178e5ee62719f9b34"
+    },
+    {
+      "state": "remote-iphone",
+      "theme": "light",
+      "width": 393,
+      "height": 793,
+      "file": "remote-iphone-light-393x793.png",
+      "sha256": "fbb7a0e46f069f7649abf1136f17846e79c58b2c9fc77fb8b7d547bf7831889c"
+    },
+    {
+      "state": "remote-iphone",
+      "theme": "light",
+      "width": 852,
+      "height": 393,
+      "file": "remote-iphone-light-852x393.png",
+      "sha256": "5fb591ab672af46b9071033bde917f5d5eec6e51b2bc5f1b7253f1060f35b27c"
+    },
+    {
+      "state": "remote-iphone",
+      "theme": "light",
+      "width": 852,
+      "height": 283,
+      "file": "remote-iphone-light-852x283.png",
+      "sha256": "90a4cd7a51118305d2996385bc960e69b54ccfd27bf8e9174e2a1d58e43e4aa1"
+    },
+    {
+      "state": "remote-iphone",
+      "theme": "dark",
+      "width": 393,
+      "height": 695,
+      "file": "remote-iphone-dark-393x695.png",
+      "sha256": "34b6979ee66a86807a73e72c23faeca2b8fbbf97184ac5680cb0131f19d36cfd"
+    },
+    {
+      "state": "remote-iphone",
+      "theme": "dark",
+      "width": 393,
+      "height": 793,
+      "file": "remote-iphone-dark-393x793.png",
+      "sha256": "9a48a6e1d940378d5e050936989d5e9e5cb75443f592f49f3b897507a81b773d"
+    },
+    {
+      "state": "remote-iphone",
+      "theme": "dark",
+      "width": 852,
+      "height": 393,
+      "file": "remote-iphone-dark-852x393.png",
+      "sha256": "77811629e76afed6912f191a39a2249d9ae263f03123cac439db1863a8d3b1d3"
+    },
+    {
+      "state": "remote-iphone",
+      "theme": "dark",
+      "width": 852,
+      "height": 283,
+      "file": "remote-iphone-dark-852x283.png",
+      "sha256": "beb5510faff4041928c0d02f424f1d4ca25d23ce4d46f20aebf6a484c5a7463d"
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+/* Two button sizes: 32 px everywhere, a filled primary for the one action a region asks for. */
+button {
+  display: inline-flex;
+  min-height: 32px;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  padding: 0.3rem 0.75rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: 120ms ease;
+}
+button:hover:not(:disabled) { background: var(--hover); }
+button.ghost { color: var(--ink-2); background: transparent; border-color: transparent; }
+/* Line glyphs on a 20 px grid, in the colour of the text beside them. */
+.icon { display: block; width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5;
+  stroke-linecap: round; stroke-linejoin: round; }
+.icon.small { width: 14px; height: 14px; }
+.icon .glyph-fill { fill: currentColor; stroke: none; }
+.icon .glyph-cut { stroke: var(--bg); }
+.icon .glyph-cut-fill { fill: var(--bg); stroke: none; }
+.icon-button { display: inline-grid; place-items: center; }
+button.primary { color: var(--on-accent); border-color: var(--accent); background: var(--accent); }
+button.primary:hover:not(:disabled) { color: var(--on-accent); background: var(--accent);
+  filter: brightness(1.08); }
+button.danger { color: var(--danger); border-color: var(--danger-line); }
+
+input, select, textarea { width: 100%; padding: 0.5rem 0.7rem; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line-2); border-radius: var(--r-sm); font-weight: 400; }
+textarea { resize: vertical; }
+/* A quiet line chevron in place of the platform's arrow, in the labels' grey: two strokes meeting below. */
+select { padding-right: 28px; appearance: none;
+  background-image: linear-gradient(45deg, transparent 40%, var(--ink-3) 40% 60%, transparent 60%),
+    linear-gradient(135deg, transparent 40%, var(--ink-3) 40% 60%, transparent 60%);
+  background-repeat: no-repeat; background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+  background-size: 5px 5px, 5px 5px; }
+label { display: grid; gap: var(--space-1); margin: var(--space-3) 0; font-size: var(--fs-sm); font-weight: 500; }
+label:has(input[type='checkbox']) { display: flex; align-items: center; }
+input[type='checkbox'] { width: auto; accent-color: var(--accent); }
+label:has(input:disabled) { color: var(--ink-2); }
+fieldset { margin: var(--space-4) 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--r); }
+legend { padding: 0 var(--space-1); color: var(--ink-2); font-size: var(--fs-sm); font-weight: 500; }
+
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.section-label { margin: 0 0 var(--space-1); color: var(--ink-3); font-size: var(--fs-xs); font-weight: 400; }
+.banner { max-width: 1080px; margin: var(--space-3) auto; padding: var(--space-2) var(--space-3); color: var(--accent);
+  background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: var(--r-sm); }
+.banner.error, .error { color: var(--danger); background: var(--bg); border-color: var(--danger-line); }
+.banner.development { color: var(--attn); background: var(--attn-soft); border-color: var(--attn-line); }
+.empty { padding: var(--space-3) var(--space-4); color: var(--ink-2); background: var(--sunken);
+  border: 1px dashed var(--line-2); border-radius: var(--r); }
+
+.cards, .timeline { display: grid; gap: var(--space-3); margin: var(--space-4) 0; padding: 0; list-style: none; }
+.cards > li, .card { display: grid; gap: var(--space-2); padding: var(--space-4);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+/* A state reads as a dot and a word; colour never carries it alone. */
+.status { display: inline-flex; width: fit-content; max-width: 100%; gap: 0.35rem; align-items: center;
+  color: var(--ink-2); background: none; font-size: var(--fs-sm); }
+.status::before { width: 7px; height: 7px; flex: none; content: ''; background: currentColor; border-radius: 50%; }
+/* The one colour map, by tone: teal moving (its dot pulses) and green done on the mark alone, the word staying
+ * secondary; amber needs you and red failed on the word as well, at medium weight. */
+.status.tone-moving::before { color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
+  animation: state-pulse 1.6s ease-in-out infinite; }
+.status.tone-attention { color: var(--attn); font-weight: 500; }
+.status.tone-done::before { color: var(--done); }
+/* A quiet state (idle, waiting, closed) draws a faint dot. */
+.status.tone-neutral:not([class*='mark-'])::before { color: var(--edge); }
+.status.tone-failed { color: var(--danger); font-weight: 500; }
+/* An ending or an unknown draws its mark in place of the dot, so finished and working differ in stills and without
+ * motion; a past or stopping state draws a hollow ring. */
+.status.mark-ring::before { width: 7px; height: 7px; background: transparent; animation: none;
+  box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.status.mark-check::before { width: 4px; height: 8px; margin: 0 3px 3px 4px; background: transparent;
+  border: solid currentColor; border-width: 0 1.6px 1.6px 0; border-radius: 0; animation: none;
+  transform: rotate(45deg); }
+.status.mark-cross::before, .status.mark-question::before { display: grid; width: 11px; height: 11px;
+  place-items: center; background: transparent; border: 1.4px solid currentColor; animation: none;
+  font-size: 9px; font-weight: 500; line-height: 1; }
+.status.mark-cross::before { content: '×'; font-size: 11px; }
+.status.mark-question::before { content: '?'; }
+.status.mark-square::before { width: 8px; height: 8px; margin: 0 1px; background: transparent;
+  border: 1.5px solid currentColor; border-radius: 2px; animation: none; }
+/* A warning (an account that needs sign-in) draws the warning glyph in place of the dot. */
+.status.mark-warn::before { content: none; }
+.status.mark-warn .icon { width: 14px; height: 14px; color: var(--attn-dot); }
+.delivery.tone-attention { color: var(--attn); }
+@keyframes state-pulse { 50% { opacity: 0.35; } }
+:root[data-visual-fixture] .status::before { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .status::before { animation: none !important; }
+}
+
+pre { max-height: 52vh; overflow: auto; margin: 0; padding: 0.75rem 1rem; color: var(--ink);
+  background: var(--sunken); border-radius: var(--r-sm); font-size: var(--fs-xs); white-space: pre-wrap; }

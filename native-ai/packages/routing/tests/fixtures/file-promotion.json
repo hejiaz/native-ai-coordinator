@@ -1,0 +1,29 @@
+{
+  "sourceEvidence": "Fields from a live task, 2026-10-29, unchanged.",
+  "sourceEvidenceSha256": "ab31e5e06996f6d22d5381089f0373ea437b1b89b282eb28ccff21a014e9f49d",
+  "fact": "README.md remains unchanged and ready; its presentation moves from FOLDER FILES to ARTIFACTS when pinned for the worker.",
+  "input": {
+    "path": "README.md",
+    "baselineSha256": "ced3ecae5953a9ea7788ed400e9b6a336d5dc39d1938c976bea7c57117590a7f",
+    "currentSha256": "ced3ecae5953a9ea7788ed400e9b6a336d5dc39d1938c976bea7c57117590a7f",
+    "unchanged": true
+  },
+  "artifact": {
+    "artifact_id": "artifact:user:5bce6ba042f5024f57262b57a3950223a3543cc945fbef0eb1f1fbfa0085c9f0",
+    "readiness": "ready",
+    "revision_hash": "ced3ecae5953a9ea7788ed400e9b6a336d5dc39d1938c976bea7c57117590a7f",
+    "relativePath": "README.md",
+    "sha256": "ced3ecae5953a9ea7788ed400e9b6a336d5dc39d1938c976bea7c57117590a7f",
+    "revisionMatchesFile": true,
+    "producerAttemptId": null
+  },
+  "snapshotSource": "The briefing snapshots of the two router turns, read from the app's database.",
+  "initialFilesSnapshot": {
+    "README.md": "d765495ae9bba8e2"
+  },
+  "finalFilesSnapshot": {
+    "answers.md": "3a62279db4ee2b60"
+  },
+  "artifactLine": "- artifact:user:5bce6ba042f5024f57262b57a3950223a3543cc945fbef0eb1f1fbfa0085c9f0: file README.md readiness=ready revision=ced3ecae5953a9ea7788ed400e9b6a336d5dc39d1938c976bea7c57117590a7f",
+  "folderFilesSection": "FOLDER FILES (the user's own files in the folder; a step is handed one when its inputs name its path):\n- answers.md\n- no longer listed: README.md"
+}

@@ -1,0 +1,58 @@
+/* How a task is planned: the segmented control, New task's page, and the Plan dialog's sections; and the allowance
+ * cards the phone shows. */
+.segmented { display: inline-flex; flex: none; flex-wrap: wrap; padding: 2px; background: var(--sunken);
+  border-radius: var(--r-sm); }
+.segmented button { min-height: 0; padding: 4px 12px; color: var(--ink-2); background: transparent;
+  border: 0; border-radius: calc(var(--r-sm) - 2px); font-size: var(--fs-sm); font-weight: 400; }
+.segmented button:hover:not(:disabled) { color: var(--ink); background: transparent; }
+.segmented button.selected { color: var(--ink); background: var(--raised); font-weight: 500;
+  box-shadow: 0 0 0 1px var(--line-2), 0 1px 2px rgb(0 0 0 / 8%); }
+.segmented.small button { padding: 2px 10px; font-size: var(--fs-xs); }
+.page.new-task { max-width: 860px; }
+
+/* New task: the goal box, the files and Plan…, then who plans beside Start task. */
+.new-task { max-width: 860px; }
+textarea.goal { min-height: 118px; margin-top: 18px; padding: 14px 16px; border-radius: var(--r); font-size: var(--fs);
+  line-height: 1.6; resize: vertical; }
+textarea.goal:focus { border-color: var(--accent); outline: none; box-shadow: var(--focus); }
+.new-task-row { display: flex; flex-wrap: wrap; gap: 12px 26px; align-items: baseline; margin-top: 18px; }
+.new-task-row .fold { margin: 0; }
+.new-task-foot { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between;
+  margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); }
+.planner-line { margin: 0; color: var(--ink-2); }
+.planner-line button.link-button { margin-left: 6px; }
+.new-task-foot > .muted { display: flex; gap: 8px; align-items: center; margin-left: auto; font-size: var(--fs-sm); }
+.check-list { display: grid; gap: 2px; }
+.check-list label { display: flex; gap: 8px; align-items: center; margin: 0; font-size: var(--fs-sm);
+  font-weight: 400; }
+
+/* The Plan dialog: a quiet label beside each section, hairlines between them. */
+.plan-section { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; padding: 14px 0;
+  border-top: 1px solid var(--line); }
+.plan-section:first-child { border-top: 0; }
+.plan-label { padding-top: 5px; color: var(--ink-2); font-size: var(--fs-sm); }
+.plan-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; align-items: flex-start; }
+.plan-field .help { margin: 0; color: var(--ink-3); font-size: var(--fs-xs); }
+.plan-field > .fold { margin: 0; }
+.plan-section.folds .plan-field { padding-top: 5px; }
+label.inline-field { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; align-items: center;
+  width: 100%; margin: 0; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 400; }
+.target-choices { display: grid; }
+.target-choice { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center;
+  padding: 8px 0; border-top: 1px solid var(--line); }
+.target-choice:first-child { padding-top: 0; border-top: 0; }
+.target-choice .target-row { flex-direction: column; flex-wrap: nowrap; gap: 0; align-items: flex-start; }
+.target-choice .target-row small { font-size: var(--fs-xs); }
+select.quiet-select { width: auto; field-sizing: content; padding: 2px 24px 2px 8px; color: var(--ink-2);
+  background-color: transparent; background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+  border-color: transparent; font-size: var(--fs-sm); }
+select.quiet-select:hover { border-color: var(--line-2); }
+select.quiet-select.set { color: var(--ink); border-color: var(--line-2); }
+.field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0.75rem; width: 100%; }
+
+.allowance-card { display: grid; gap: 0.32rem; margin-top: 0.65rem; padding: 0.72rem; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--r-sm); }
+.allowance-card > div { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: start;
+  justify-content: space-between; }
+.allowance-card > div > strong { min-width: 0; overflow-wrap: anywhere; }
+.allowance-card .allowance-plan { margin-right: auto; color: var(--ink-2); font-size: var(--fs-xs); line-height: 1.6; }

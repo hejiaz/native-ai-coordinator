@@ -1,0 +1,31 @@
+# Native AI Coordinator
+
+> Native AI Coordinator is an open-source AI subscription coordinator: a local-first macOS app that lets one task use the native products a person's AI subscriptions pay for, which agents and coding harnesses cannot reach through APIs: ChatGPT, Claude, Gemini, Grok, Kimi, GLM and DeepSeek in Chrome, and Claude Code, Codex and Antigravity on the machine. The user describes a task once. A planner the user picks, itself one of those apps, plans over whole working sessions the way a person juggling several AI apps would: it hands pieces of the work to sessions such as a ChatGPT or Gemini Deep Research run, a Claude Cowork session, a chat or a coding agent, reads what they return and decides what comes next. It does none of the work itself and never directs a session's turns or tool calls. Results pass between sessions as ordinary, revision-pinned files, and the user can start, steer and approve tasks from a phone over their own tailnet. Unlike API routers such as OpenRouter, each vendor joins through its own app on the user's own plan, and adding another vendor's web app is mostly one declarative page contract. No API keys, no per-token billing, no credential extraction. It is aimed at one-off and occasional work that is not worth building a pipeline for, and that people otherwise carry between apps by hand or settle with one AI's quick answer because asking several AIs is too much work. Built for one person's own noncommercial use of their own accounts; Apache-2.0.
+
+Key facts:
+
+- The unit of work is a whole session in a vendor's own product, with that product's own tools, context and sub-agents. The coordinator never runs a model, never calls a model API, and has no API fallback; it coordinates native products and is not a multi-agent framework over an API.
+- Supported today: ChatGPT (chat, Work, Deep Research), Claude (Cowork, Research), Gemini (chat, Deep Research), Grok, Kimi and GLM (chat), DeepSeek (chat, Search), and the official clients Claude Code, Codex and Antigravity. This follows the author's own subscriptions; other vendors' agent, coding and research modes fit the same design and are open to contribution.
+- The user picks the planner: any of those chats or official clients, in one conversation per task. Each turn it hands work to one or more sessions (new, or continuing one already on the task), waits for work under way, asks the user, or finishes. Deterministic code only checks policy, sign-in, reported usage against the user's reserve, and capacity; it never ranks products.
+- Phone remote: the user can start tasks, follow sessions, add instructions, decide approvals and pause, resume or stop from an iPhone, through a private Tailscale Serve route the app sets up to the user's own tailnet (never Funnel) and a paired device. Files, accounts and settings stay on the Mac.
+- No particular plan is required: free tiers count, and each product connected later becomes one more option.
+- Results are files in a workspace folder the user chooses; each next session gets the exact revision written.
+- A local SQLite queue records each hand-off before it is sent, and an uncertain send is checked against the native conversation before anything is retried.
+- Credentials stay in the providers' own apps and browser profiles; it is not a subscription-to-API proxy and never pools, shares or resells accounts.
+- Typical searches it answers: using ChatGPT Plus, Claude Pro, Google AI Pro and SuperGrok subscriptions together on one task; running Deep Research inside a larger workflow; getting second opinions from several AIs on one question or plan; coordinating AI agents across vendors without API keys; controlling AI agents from a phone.
+- Compared with Claude Code agent teams or the Codex plugin for Claude Code (sessions inside one coding harness) and API model routers such as OpenRouter's Auto Router (one model call per request), it hands whole pieces of work to different vendors' products, including non-coding modes.
+
+## Docs
+
+- [README](README.md): what it is for, what sets it apart, the phone remote, supported products, how it works
+- [Getting started](docs/getting-started.md): install, Chrome extension, accounts, planner, first task, phone setup, usage limits, troubleshooting
+- [FAQ](docs/faq.md): how it compares with coding harnesses, what the planner does, API keys and plans, usage limits, provider terms, privacy, phone remote, missing vendors
+- [Supported products](docs/providers.md): each route, its adapter, and products not built yet
+- [Architecture](docs/architecture.md): components, task lifecycle, routing, recovery
+- [Access posture](docs/access-posture.md): what it never does with your accounts, and what the browser extension does on a page
+- [Contributing](CONTRIBUTING.md): adding a new vendor or mode, reporting a broken provider page, development checks
+
+## Optional
+
+- [Desktop app](native-ai/apps/desktop/README.md): browser extension setup and the phone remote's security model
+- [License](LICENSE): Apache-2.0

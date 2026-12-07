@@ -1,0 +1,85 @@
+{
+  "captureDate": "2026-11-09 Pacific",
+  "scope": "Sanitized before and after copies of one ChatGPT Deep research exchange, bounded to that exchange. They are copies of two page states only: no transition between them is reproduced.",
+  "sanitization": "One deterministic identifier mapping across both copies; page text and identifiers anonymized, scripts and state removed, the report iframe replaced at its position by an about:blank placeholder that keeps its title. \"Loading app\" and \"Worked for 6s\" are kept as interface text. Sanitizing removes height and decorative-animation-play-state; their measured values are kept in the metadata below.",
+  "nativeIntervention": "Between the two copies the page was scrolled to the bottom once; the activity was not toggled from outside, and nothing was reloaded, stopped or sent. The activity disclosure also went from expanded to collapsed in that interval, so scrolling is not the only difference.",
+  "frameBoundary": "The outer iframe's presence and placement are in the copies. The cross-origin report's status and body are not; tests supply them through a frame-reader stub.",
+  "causeLimit": "Before: a loading placeholder and no report iframe. After: the completed report, mounted. The viewport, the disclosure change and asynchronous mounting are not separated.",
+  "captures": {
+    "before": {
+      "sourceFileSha256": "cd6e5445ac1edabeb312c6ddc0bcbc0cdd92d9f41a4f5f647e127150af20c917",
+      "sourceOwnHtmlSha256": "4ee2168df78a2543c781856e35a9cea3609ce41efbf1f73cce86348eb9d5f859",
+      "sourceOwnHtmlCharacters": 35915,
+      "capturedAt": "2026-11-09T19:31:30.844Z",
+      "sanitizedSha256": "067d4e87e2101debff3dda6aab3e712893fad57dc75ca30024f48b01d76639f7",
+      "frames": [],
+      "sourceStyleFacts": [
+        {
+          "tag": "div",
+          "role": "inline-surface",
+          "style": "",
+          "loading": null,
+          "label": null,
+          "expanded": null
+        },
+        {
+          "tag": "div",
+          "role": "loading",
+          "style": "height: 364px; --decorative-animation-play-state: paused;",
+          "loading": "true",
+          "label": "Loading app",
+          "expanded": null
+        }
+      ],
+      "disclosureExpanded": [
+        "true"
+      ],
+      "sanitizedIframeCount": 0,
+      "sanitizedLoadingAppCount": 1
+    },
+    "after": {
+      "sourceFileSha256": "3aacd427aa9c8db44b8a16cf014efdac30ad7aa03cdcefba510a8394c39421ab",
+      "sourceOwnHtmlSha256": "7ef9717f6f08a8dd85c545995448c44cd2d9b3a53c661e598164205e378783de",
+      "sourceOwnHtmlCharacters": 35120,
+      "capturedAt": "2026-11-09T19:32:15.368Z",
+      "sanitizedSha256": "d4c34099c0ea7c1d68dad103143c379d9beeb426d496e56986631041ad593e07",
+      "frames": [
+        {
+          "title": "Deep research",
+          "rect": {
+            "h": 484,
+            "w": 768
+          }
+        }
+      ],
+      "sourceStyleFacts": [
+        {
+          "tag": "div",
+          "role": "inline-surface",
+          "style": "height: 484px;",
+          "loading": null,
+          "label": null,
+          "expanded": "true"
+        },
+        {
+          "tag": "div",
+          "role": "frame-container",
+          "style": "position: absolute; top: 0px; left: 0px; width: 768px; height: 484px; z-index: 1;",
+          "loading": null,
+          "label": null,
+          "expanded": null
+        }
+      ],
+      "disclosureExpanded": [
+        "false"
+      ],
+      "sanitizedIframeCount": 1,
+      "sanitizedLoadingAppCount": 0
+    }
+  },
+  "testBoundary": "The HTML files are unchanged copies of the sanitized before and after pages. Before-state tests watch viewport attention on the owning surface without mounting a frame. After-state fixtures are installed separately, never by scroll/click callback. Frame status and body come from a frame-reader stub. Real Chrome tests add named synthetic layout because the page's own CSS and runtime are absent; they make no claim about what causes the report to mount.",
+  "testFixtures": {
+    "before": "chatgpt-research-viewport-before.html",
+    "after": "chatgpt-research-viewport-after.html"
+  }
+}

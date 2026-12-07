@@ -1,0 +1,114 @@
+{
+  "kind": "sanitized-local-window-reuse-replay",
+  "recordedAt": "2026-10-30T03:53:05.871765+00:00",
+  "provenance": {
+    "captureSha256": "b4cdd303bc5bf670c58e3368f7bc493b6784329eb16e8f9f0ce5ce3b54249e19",
+    "sourceLogSha256": "7056a665607cdca1b3e50dd713d5e701a1eda2324a8dcbcf9f9edf835151e15c",
+    "method": "Existing native-bridge Chrome harness; isolated scratch profile and local DeepSeek fixture; no provider traffic.",
+    "sourceSha256": {
+      "native-ai/packages/native-bridge/extension/background-tab.js": "487a3b979a73d3f562543d90aadd235b85d4dcd38ceafdf558a680e957db735a",
+      "native-ai/packages/native-bridge/extension/dispatcher.js": "d7479b525d06ca55fca2dfba31be5e2a907ca070889f45324a076e761166c315",
+      "native-ai/packages/native-bridge/extension/page-open.js": "88919130a4f99667d3c90a09c01c1d654dc46920c88359235eaf67b354a3d313",
+      "native-ai/packages/native-bridge/extension/content-operations.js": "78981d754efd2fca8907c2b31ecc8156ce386af9077369b223c0d42e2b49ae96"
+    }
+  },
+  "observations": [
+    {
+      "phase": "baseline",
+      "tab": {
+        "active": true
+      },
+      "window": {
+        "state": "normal",
+        "focused": false,
+        "left": 712,
+        "top": 324,
+        "width": 800,
+        "height": 600
+      },
+      "page": {
+        "hidden": false,
+        "visibility": "visible"
+      },
+      "displays": [
+        {
+          "isPrimary": true,
+          "workArea": {
+            "height": 891,
+            "left": 0,
+            "top": 33,
+            "width": 1512
+          }
+        }
+      ]
+    },
+    {
+      "phase": "minimized-before-dispatch",
+      "tab": {
+        "active": true
+      },
+      "window": {
+        "state": "minimized",
+        "focused": false,
+        "left": 712,
+        "top": 324,
+        "width": 800,
+        "height": 600
+      },
+      "page": {
+        "hidden": true,
+        "visibility": "hidden"
+      },
+      "displays": [
+        {
+          "isPrimary": true,
+          "workArea": {
+            "height": 892,
+            "left": 0,
+            "top": 33,
+            "width": 1512
+          }
+        }
+      ]
+    },
+    {
+      "phase": "minimized-after-dispatch",
+      "tab": {
+        "active": true
+      },
+      "window": {
+        "state": "minimized",
+        "focused": false,
+        "left": 712,
+        "top": 324,
+        "width": 800,
+        "height": 600
+      },
+      "page": {
+        "hidden": true,
+        "visibility": "hidden"
+      },
+      "displays": [
+        {
+          "isPrimary": true,
+          "workArea": {
+            "height": 892,
+            "left": 0,
+            "top": 33,
+            "width": 1512
+          }
+        }
+      ]
+    }
+  ],
+  "dispatch": {
+    "status": "unknown",
+    "detail": "the turn was not sent: page is hidden, its window covered, minimized or off-screen",
+    "fixtureSends": 0
+  },
+  "limits": [
+    "This reproduces reuse of a minimized window only.",
+    "The frontmost application changed while the browser started and created its first window; which of the two changed it is not separated, and nothing here shows the owner's focus staying unchanged.",
+    "Chrome refused a fully off-screen move because at least 50% of the bounds must stay visible, so a covered window was not observed."
+  ]
+}

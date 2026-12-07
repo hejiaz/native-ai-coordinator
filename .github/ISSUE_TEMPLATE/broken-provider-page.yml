@@ -1,0 +1,35 @@
+name: Broken provider page
+description: A step failed because a provider's page changed.
+title: "Broken page: "
+labels: ["provider page"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please share no account names, cookies, full page HTML or private conversation text.
+  - type: input
+    id: product
+    attributes:
+      label: Product and mode
+      description: For example "Grok chat" or "Gemini Deep Research".
+    validations:
+      required: true
+  - type: textarea
+    id: failure
+    attributes:
+      label: Failure text
+      description: The step's failure, copied from the task view. It names what the app saw on the page.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version and date
+    validations:
+      required: true
+  - type: textarea
+    id: markup
+    attributes:
+      label: Markup (optional)
+      description: Only the few elements involved, with text replaced by placeholders.
+      render: html

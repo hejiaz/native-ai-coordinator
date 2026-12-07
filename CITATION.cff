@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+message: "If you reference this software, please cite it as below."
+title: "Native AI Coordinator"
+version: 0.1.0
+abstract: >-
+  An open-source, local-first desktop app that runs one task across the AI apps a person already uses: ChatGPT,
+  Claude, Gemini, Grok, Kimi, GLM and DeepSeek in Chrome, and Claude Code, Codex and Antigravity on the machine. A
+  planner the user picks, itself one of those apps, plans over whole native product sessions: it hands them pieces
+  of the work, reads what they return and decides what comes next. Results pass between sessions as ordinary files,
+  with no API keys and no per-token billing, and the user can drive tasks from a phone over their own tailnet.
+type: software
+authors:
+  - name: "Native AI Coordinator contributors"
+license: Apache-2.0
+keywords:
+  - ai-agents
+  - multi-agent
+  - agent-orchestration
+  - ai-orchestration
+  - chatgpt
+  - claude
+  - claude-code
+  - codex
+  - gemini
+  - deep-research
+  - local-first
+  - no-api-key
+  - ai-subscription
+  - subscription-coordinator
+  - grok
+  - deepseek
+  - kimi
+  - glm
