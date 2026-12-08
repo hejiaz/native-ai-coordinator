@@ -44,7 +44,7 @@ Free and open source.
 - **Your accounts stay yours.** Each session draws on that product's own allowance. The app never reads cookies or
   tokens, never exposes a model API and never pools accounts.
 
-![A task in the app: the planner, the sessions at work, and the files they passed on (sample data)](docs/images/task-view.png)
+![A task in the app, with sample data: the accounts you connect, then a replay of one task in which the planner adds a new session and product after each result, a planner question, and a finished task with its result file](docs/images/demo-desktop.gif)
 
 ## What a task can look like
 
@@ -59,7 +59,7 @@ If one product can do the whole task, the planner can hand all of it to that one
 
 ## Run it from your phone
 
-<img src="docs/images/phone-remote.png" alt="The phone remote: a task's planner and sessions at work, the latest result, and a box to guide the work" width="260" align="right">
+<img src="docs/images/demo-phone.gif" alt="The phone remote, with sample data: the task list, a task's sessions at work and what comes next, a planner question to answer, and an approval to allow or deny" width="260" align="right">
 
 Long tasks don't need you at your desk. Turn on **Settings › Phone**, pair your iPhone with a one-time code, and add
 it to your home screen. From there you can:
