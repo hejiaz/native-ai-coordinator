@@ -127,7 +127,9 @@ export function formatTurnRequest(
             // as a file produced and written to the output folder.
             ? 'A deliverable the step names, such as a file at a path it gives or a project in your working folder, ' +
               'goes where the step names it, as its one copy; name its path in your reply. Put any other files you ' +
-              `produce in ${output}/; they and your reply are this step's result and are handed on.`
+              `produce in ${output}/; they and your reply are this step's result and are handed on. ` +
+              // The planner decides the next step from these lines, not from the step's files (owner, 2026-12-09).
+              'End your reply with at most three short lines: files written, criteria not met, open issues.'
             : `Your reply is saved as ${savedAs} in your working folder, so answer with the deliverable itself and do ` +
               `not write that file yourself. Put other files you produce in ${output}/; they and your reply are this ` +
               "step's result and are handed on.",

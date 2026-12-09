@@ -419,7 +419,7 @@ const HEURISTICS = [
   'WRITING A STEP',
   "A new session sees only your step and the files in its inputs, never this chat or the user's instructions. Continued sessions keep their history; parallel steps see no sibling work.",
   "Each step is typed as is into the chosen product's own chat, on the chosen model (with no model listed, the product's own choice). Write the request itself, never how to reach, open or set up the product.",
-  'Make it self-contained, as short labelled lines: goal, scope, interfaces, acceptance criteria, output form/path. Never retell an input or say where the reply goes; the harness sends both. Unless the reply is itself the deliverable, ask it to end with at most three short lines: files written, criteria not met, open issues; never the path alone.',
+  'Make it self-contained, as short labelled lines: goal, scope, interfaces, acceptance criteria, output form/path. Never retell an input or say where the reply goes; the harness sends both.',
   'For copy or interaction advice, give the audience, user goal and current interface, and have promises checked against actual behavior.',
 ];
 

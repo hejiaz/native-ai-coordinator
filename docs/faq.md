@@ -9,6 +9,7 @@
 **Accounts, cost and terms**
 
 - [Do I need API keys, or several paid plans?](#do-i-need-api-keys-or-several-paid-plans)
+- [Does coordinating use much more of my plans than doing it by hand?](#does-coordinating-use-much-more-of-my-plans-than-doing-it-by-hand)
 - [What happens when a product runs out of usage?](#what-happens-when-a-product-runs-out-of-usage)
 - [Is this allowed by the providers' terms?](#is-this-allowed-by-the-providers-terms)
 - [What does the app see of my accounts and data?](#what-does-the-app-see-of-my-accounts-and-data)
@@ -75,6 +76,12 @@ Claude Code, Codex or Antigravity signed in with your subscription.
 
 No particular plan is required either. One paid plan plus a few free chats already gives a task a second model
 family to check the work.
+
+### Does coordinating use much more of my plans than doing it by hand?
+
+No. Workers get the same inputs you would paste. The planner adds little: a worker that writes files ends with a
+three-line report the planner decides from, each later turn sends only what changed, and the planner replies with a
+short decision. To skip reviews or ask for more, say so under **Planner instructions** in Settings › Planner.
 
 ### What happens when a product runs out of usage?
 

@@ -24,12 +24,17 @@ const workerOpening = (objective: string) => `Your assigned worker step:\n${obje
 const taskContext = (path: string) => `${path} is the user's request for the whole task, given for context; the step ` +
   'above is your job.';
 
+// What a folder worker's reply ends with, so the planner judges the next step from it rather than from the step's
+// files (owner, 2026-12-09). A reply that is itself the deliverable (a chat's answer, a save_as file) carries none.
+const REPORT = 'End your reply with at most three short lines: files written, criteria not met, open issues.';
+
 // The one statement of what a folder worker's step hands on. A file the step names, by a path or as a project in the
 // working folder, comes first and stays where named (a step's bare path read as a file "produced" went to the
 // output folder); every other file goes to its session output folder, and its reply.
 const folderHandoff = (output: string) => 'A deliverable the step names, such as a file at a path it gives or a ' +
   'project in your working folder, goes where the step names it, as its one copy; name its path in your reply. ' +
-  `Put any other files you produce in ${output}/; they and your reply are this step's result and are handed on.`;
+  `Put any other files you produce in ${output}/; they and your reply are this step's result and are handed on. ` +
+  REPORT;
 
 // A step whose reply is its deliverable (save_as) has the reply saved as that file of the working folder, its one copy
 // (owner, 2026-12-01): the worker answers with the deliverable itself and does not write the file too.
@@ -206,6 +211,7 @@ test('a folder worker on a save_as step is told its reply is saved as that file 
   assert.ok(saved.endsWith(`\n\n${savedAsHandoff('reports/final-report.md', output)}`) ||
     saved.includes(`\n\n${savedAsHandoff('reports/final-report.md', output)}\n\n`), saved);
   assert.doesNotMatch(saved, /Put any other files you produce|deliverable the step names/, saved);
+  assert.ok(!saved.includes(REPORT), 'a reply saved as the deliverable carries no report');
   // A path outside the working folder is saved under its file name there, which the worker is told.
   const outside = formatTurnRequest({ ...base, saveAs: '../final-report.md' }, [], 'official_client', '/workspace');
   assert.ok(outside.includes(savedAsHandoff('reports/final-report.md', output)), outside);
@@ -216,6 +222,7 @@ test('a folder worker on a save_as step is told its reply is saved as that file 
   const chat = formatTurnRequest({ ...base, workspaceToolSessionId: undefined, saveAs: 'final-report.md' }, [],
     'browser');
   assert.ok(chat.includes("Your reply is saved as this step's result, so answer with the deliverable itself."), chat);
+  assert.ok(!chat.includes(REPORT), 'a chat reply is the deliverable and carries no report');
 });
 
 test('a session input turn keeps its own sentence, an ask or a continuation', () => {
