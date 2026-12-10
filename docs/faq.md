@@ -79,9 +79,11 @@ family to check the work.
 
 ### Does coordinating use much more of my plans than doing it by hand?
 
-No. Workers get the same inputs you would paste. The planner adds little: a worker that writes files ends with a
-three-line report the planner decides from, each later turn sends only what changed, and the planner replies with a
-short decision. To skip reviews or ask for more, say so under **Planner instructions** in Settings › Planner.
+Not much. Workers get the same inputs you would hand them, so most usage goes into their own sessions. The planner
+sits where you would: it reads each new result, and never a session's own searches or tool calls. A chat planner gets
+new text files attached, and not again while its chat already holds them; a file too large for the turn is named by
+its path. A planner in Claude Code, Codex or Antigravity gets file paths and opens only what it needs. After its first turn it gets only what changed, and it replies with a short decision. To skip reviews
+or ask for more, say so under **Planner instructions** in Settings › Planner.
 
 ### What happens when a product runs out of usage?
 

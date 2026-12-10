@@ -99,7 +99,8 @@ Design choices worth knowing:
 - **Guards, not scores.** Deterministic code enforces policy, availability, and capacity; it does not rank,
   score, or tag targets, and does not try to outguess the planner's choice among offered targets.
 - **Bounded prompt.** Lists are truncated with explicit markers, lines and text fields are byte-capped, the
-  whole prompt has a hard size limit, and artifact bodies never enter the routing prompt.
+  whole prompt has a hard size limit, and artifact bodies never enter the routing prompt text: a chat planner gets
+  a step's new text files as attachments, not again while its chat holds them, and a planner in an official client gets their paths.
 
 Known gaps: a delta turn assumes the native chat still holds the earlier brief; a product that silently
 compacts its history may lose detail until the next full brief (a new session or a failed parse).
