@@ -45,7 +45,7 @@ function planningOptions(input: {
     task,
     routedEventIds: input.routedEventIds,
     instructions: [], assignments: [], attempts: [], sessions: [], activeTurns: [], outcomes: [],
-    artifacts: [], workspaceFiles: [], events: input.events, jobs: [],
+    artifacts: [], events: input.events, jobs: [],
     routingRuns: [], targets: targets(),
     eligibleWorkerTargets: [], activeWorkerSessions: [],
     planningPreferences: authority.planningPreferences, resourceRecords: [], preferExistingSession: true,

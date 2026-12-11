@@ -4,16 +4,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { parse } from '@native-ai/shared';
+
 import {
   createWorkspaceBridgeCredentials,
   loadWorkspaceBridgeCredentials,
   replaceWorkspaceBridgeCredential,
   saveWorkspaceBridgeCredentials,
-  validateWorkspaceBridgeSecretBindings,
+  WorkspaceBridgeSecretBindings,
 } from '../main/workspace/mcp-credentials.ts';
 import { removeWorkspaceBridgeAuthority } from '../main/workspace/mcp-authority-cleanup.ts';
 import { safeStorage, unprotected } from './safe-storage-stand-in.ts';
 
+const validateBindings = (input: unknown) => parse(WorkspaceBridgeSecretBindings, input, 'workspace bridge credentials');
 
 test('workspace bridge credentials are OS-protected, exact-pair bound, and restart-loadable', async (t) => {
   const userDataDir = await mkdtemp(join(tmpdir(), 'native-ai-workspace-mcp-credentials-'));
@@ -60,15 +63,15 @@ test('workspace bridge credentials fail closed without OS-backed protection', as
   // exactly one secret to a value the trim check accepts but the regex must reject.
   const valid = createWorkspaceBridgeCredentials('workspace:one', 'connection:one');
   assert.throws(
-    () => validateWorkspaceBridgeSecretBindings([{ ...valid, bearerToken: 'abc' }]),
+    () => validateBindings([{ ...valid, bearerToken: 'abc' }]),
     /workspace bridge credentials\[0\]\.bearerToken must be 32 to 512 of: letters, digits, _ and -/,
   );
   assert.throws(
-    () => validateWorkspaceBridgeSecretBindings([{ ...valid, bearerToken: 'a'.repeat(513) }]),
+    () => validateBindings([{ ...valid, bearerToken: 'a'.repeat(513) }]),
     /workspace bridge credentials\[0\]\.bearerToken must be 32 to 512 of: letters, digits, _ and -/,
   );
   assert.throws(
-    () => validateWorkspaceBridgeSecretBindings([
+    () => validateBindings([
       { ...valid, pathSecret: `${'a'.repeat(20)} ${'a'.repeat(20)}` },
     ]),
     /workspace bridge credentials\[0\]\.pathSecret must be 32 to 512 of: letters, digits, _ and -/,
@@ -76,7 +79,7 @@ test('workspace bridge credentials fail closed without OS-backed protection', as
 
   // Saved secrets name their workspace and connection by the same durable ids the bridge starts with.
   for (const field of ['workspaceId', 'connectionId']) {
-    assert.throws(() => validateWorkspaceBridgeSecretBindings([{ ...valid, [field]: 'workspace/one' }]),
+    assert.throws(() => validateBindings([{ ...valid, [field]: 'workspace/one' }]),
       new RegExp(`credentials\\[0\\]\\.${field} must be a durable identifier`));
   }
 
@@ -84,7 +87,7 @@ test('workspace bridge credentials fail closed without OS-backed protection', as
   // must be rejected rather than silently accepting duplicate authority records.
   const duplicate = createWorkspaceBridgeCredentials('workspace:one', 'connection:one');
   assert.throws(
-    () => validateWorkspaceBridgeSecretBindings([duplicate, duplicate]),
+    () => validateBindings([duplicate, duplicate]),
     /must not repeat a workspace and connection/,
   );
 });

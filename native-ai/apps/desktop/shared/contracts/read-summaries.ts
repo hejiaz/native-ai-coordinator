@@ -124,7 +124,8 @@ export const TaskProgressProjection = record({
       'planning', 'queued', 'working', 'waiting', 'collecting', 'reply_ready', 'recovering', 'paused', 'stopping',
       'stopped', 'completed',
     ]),
-    headline: prose(),
+    /** Why a paused task paused; the renderer words the rest of its state. */
+    pauseText: v.optional(prose()),
     /** When the planner's earliest option has usage again, while every one is out of it. */
     outOfUsageUntil: v.optional(timestamp()),
     activeAssignments: count(),

@@ -250,7 +250,7 @@ test('six minutes, then twenty-five hours, then sixty identical checks leave the
   assert.equal(desktop.controller.getState().connections!.connections[0]!.connectionId, connection!.connectionId);
 });
 
-test('a task the app pauses for its owner says why in the headline the renderer reads', async (t) => {
+test('a task the app pauses for its owner says why in the pause text the renderer reads', async (t) => {
   const machine = await launchHarness(t);
   const desktop = await machine.desktop();
   await desktop.launch();
@@ -262,13 +262,13 @@ test('a task the app pauses for its owner says why in the headline the renderer 
     await new Promise((resolve) => setTimeout(resolve, 10));
     await desktop.controller.selectTask(taskId);
   }
-  const { headline } = desktop.controller.getState().task!.progress.summary;
+  const { pauseText } = desktop.controller.getState().task!.progress.summary;
   assert.equal(desktop.controller.getState().task!.progress.summary.phase, 'paused');
-  assert.equal(headline, 'Task is paused: No planner is chosen for this task. Choose one in its Plan dialog.');
+  assert.equal(pauseText, 'No planner is chosen for this task. Choose one in its Plan dialog.');
   // Pressing Pause on the paused task changes nothing about why it paused.
   await desktop.controller.changeTaskState('pause_task');
   await desktop.controller.selectTask(taskId);
-  assert.equal(desktop.controller.getState().task!.progress.summary.headline, headline);
+  assert.equal(desktop.controller.getState().task!.progress.summary.pauseText, pauseText);
 });
 
 /**
@@ -318,7 +318,7 @@ async function heldTurn(userDataDir: string, workspaceRoot: string, { accountId 
       eventId: 'event', taskId: 'task', source: 'user', correlationId: 'event', type: 'instruction', payload: {},
       receivedAt: at,
     }, item('route', 'route', 'done', {}));
-    await database.putSession('workspace', {
+    await database.putSession({
       sessionId: 'session', controlRevision: 1, purpose: 'worker', requested: target, nativeLocator: 'held-chat',
       observedModel: null, observedEffort: null, evidence: 'control_observed', workspaceBindingIds: ['workspace'],
       state: 'ready', controllerInstanceId: null, updatedAt: at,

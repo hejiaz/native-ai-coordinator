@@ -561,22 +561,11 @@ export class TurnProcessor extends CoordinatorProcessorBase {
   }
 
   /**
-   * The one rule for how `item`, a send, read or cancel of `turn` in `session`, ends on `error` from its adapter
-   * (`adapter` where one was resolved). The coordinator's own faults are not the adapter's (coordinatorFault): they
-   * reach the service, which pauses. Otherwise the account's own answer is kept, and in this order:
-   * 1. a busy page pressed and read nothing: a send waits by the busy rule (sentBusy); a read of a taken turn waits
-   *    until the turn has run past the turn-time limit, then takes that limit's outcome (pastTurnLimit); any other read
-   *    or a cancel waits likewise (busyPastLimit) and, past the limit, goes on as below with why;
-   * 2. a lost page ends a turn of a kind whose lost turns fail (failedAsLost);
-   * 3. a page that shows the turn failed ends it as taken (failedOnPage);
-   * 4. a turn proved unsent (NativeTurnNotSentError, on any path), or a send's own prepare or submit that made nothing,
-   *    is tried again or ends unsent (triedAgain, failedUnsent); a read or cancel that made nothing says nothing of
-   *    the turn's send, and goes on as below;
-   * 5. any other error: a turn whose send never began was not sent, and is tried again or ends unsent. Once it began,
-   *    a submit's error leaves its delivery unknown, and it is read; a cancel the adapter refused ends the wait as one
-   *    the product could not make (recordCancel); a read is tried again within the policy, then ends as an unreadable turn does
-   *    (unreadableTurn), or, in a paused task, is read on slowly, and in a stopped task stops being waited on.
-   * No turn that may have been sent is sent again, and no task pauses here. Answers whether `item` was queued again.
+   * Ends `item`, a send, read or cancel of `turn` in `session`, on `error` from its adapter (`adapter` where one was
+   * resolved). The coordinator's own faults are not the adapter's (coordinatorFault): they reach the service, which
+   * pauses. Otherwise the account's own answer is kept, the facts the ending turns on are read once, adapterErrorEnd
+   * decides the ending, and this applies it. No turn that may have been sent is sent again, and no task pauses here.
+   * Answers whether `item` was queued again.
    */
   private async endOnAdapterError(
     item: QueueItemRecord, turn: NativeTurnRecord, session: NativeSessionRecord, error: unknown,
@@ -584,54 +573,71 @@ export class TurnProcessor extends CoordinatorProcessorBase {
   ): Promise<boolean> {
     if (coordinatorFault(error)) throw error;
     await this.recordAccountAnswer(session.requested, error);
-    let why = message(error);
-    let overBusy = false;
-    if (error instanceof NativeSessionBusyError) {
-      if (item.kind === 'send') return this.sentBusy(item, turn, error);
-      // A taken turn's read refused busy waits until the turn has run past the turn-time limit since its send, then
-      // takes that limit's one outcome, as a read finding it running would. A turn of unknown delivery keeps the
-      // unknown-delivery rule below.
-      if (item.kind !== 'cancel' && turn.state.delivery !== 'unknown') {
+    const [task, policy] = await Promise.all([this.database.readTask(turn.taskId), this.database.readPolicy()]);
+    const autonomy = policy?.policy.autonomy;
+    const end = adapterErrorEnd({
+      error,
+      operation: item.kind === 'send' ? 'send' : item.kind === 'cancel' ? 'cancel' : 'read',
+      kind: TURN_KINDS[turn.request.requestKind],
+      deliveryUnknown: turn.state.delivery === 'unknown',
+      sendStarted: Boolean(turn.sendStartedAt),
+      reload: item.payload.reload === true,
+      retriesLeft: task?.state === 'active' && !retriesSpent(turn.retryCount ?? 0, autonomy),
+    });
+    const why = message(error);
+    switch (end.end) {
+      case 'busy_send':
+        return this.sentBusy(item, turn, end.busy);
+      case 'busy_held_read': {
         const held = heldTurn({
-          turn: 'running', detail: error.message, retryCount: 0, sendStartedAt: turn.sendStartedAt,
-          now: this.clock.now(), autonomy: (await this.database.readPolicy())?.policy.autonomy,
+          turn: 'running', detail: end.busy.message, retryCount: 0, sendStartedAt: turn.sendStartedAt,
+          now: this.clock.now(), autonomy,
         });
-        if (!held || held.unknown) throw new ResourceBusyError(error.message);
+        if (!held || held.unknown) throw new ResourceBusyError(end.busy.message);
         return this.pastTurnLimit(item, turn, held, readPayload(item.payload));
       }
-      why = await this.busyPastLimit(item, error, item.kind === 'cancel' ? 'cancel' : 'read');
-      overBusy = true;
-    } else {
-      if (await this.failedAsLost(turn, error) || await this.failedOnPage(turn, session, error)) return false;
-      const unsent = error instanceof NativeTurnNotSentError ||
-        (item.kind === 'send' && error instanceof AdapterOperationError && error.madeNothing);
-      if (unsent || !turn.sendStartedAt) {
-        if (await this.triedAgain(turn, error) || await this.failedUnsent(turn, error)) return false;
-        await this.failTurn(turn, why, { unsent: true });
+      case 'lost':
+        await failLostTurn(this.kinds, turn, why, { unsent: !turn.sendStartedAt });
         return false;
+      case 'failed_on_page':
+        if (end.usageLimit) {
+          await this.recordResourceObservation(turn, usageLimitObservation(session.requested, this.clock.now()));
+        }
+        await this.failTurn({ ...turn, state: { ...turn.state, delivery: 'acknowledged' } }, why,
+          end.usageLimit ? { usageLimit: true } : undefined);
+        return false;
+      case 'unsent':
+        // Retries are left only under a saved policy (retriesSpent).
+        if (end.retry && await this.triedAgain(turn, why, autonomy!.max_retries_per_attempt)) return false;
+        if (end.as === 'lost') {
+          await failLostTurn(this.kinds, turn, `its chat made nothing past its retries: ${why}`, { unsent: true });
+        } else {
+          await this.failTurn(turn, why, { unsent: true, classification: end.classification });
+        }
+        return false;
+      case 'delivery_unknown':
+        await this.database.updateAttempt(turn.attemptId, {
+          state: { ...turn.state, delivery: 'unknown', turn: 'unknown' },
+          updatedAt: this.clock.now(),
+          ambiguityReason: why,
+        });
+        await this.database.enqueue(
+          this.queue('reconcile', turn.taskId, { attemptId: turn.attemptId }, this.clock.now(), 80),
+        );
+        return false;
+      case 'cancel_refused':
+        await this.recordCancel(turn, {
+          status: 'failed', detail: end.busy ? await this.busyPastLimit(item, end.busy, 'cancel') : why,
+        });
+        return false;
+      case 'unread': {
+        const last = end.busy ? await this.busyPastLimit(item, end.busy, 'read') : why;
+        if (end.retry && await this.retryWithinPolicy(item)) return true;
+        return this.unreadableTurn(item, turn, session.nativeLocator, adapter, {
+          why: last, unread: true, reads: (queueRetryCount(item.payload) ?? 0) + 1,
+        });
       }
     }
-    if (item.kind === 'send') {
-      await this.database.updateAttempt(turn.attemptId, {
-        state: { ...turn.state, delivery: 'unknown', turn: 'unknown' },
-        updatedAt: this.clock.now(),
-        ambiguityReason: why,
-      });
-      await this.database.enqueue(
-        this.queue('reconcile', turn.taskId, { attemptId: turn.attemptId }, this.clock.now(), 80),
-      );
-      return false;
-    }
-    if (item.kind === 'cancel') {
-      await this.recordCancel(turn, { status: 'failed', detail: why });
-      return false;
-    }
-    // A read that was to load the turn's conversation again is that one read, and is not tried again.
-    const reload = item.payload.reload === true;
-    if (!reload && !overBusy && await this.retryWithinPolicy(item)) return true;
-    return this.unreadableTurn(item, turn, session.nativeLocator, adapter, {
-      why, unread: true, reads: (queueRetryCount(item.payload) ?? 0) + 1,
-    });
   }
 
   /**
@@ -652,29 +658,23 @@ export class TurnProcessor extends CoordinatorProcessorBase {
   }
 
   /**
-   * Tries `turn` again, whose operation a fault of the harness made nothing (harnessFault), on a kind that retries, while
-   * its task is active and its tries are within the policy's one retry ceiling: it ends unsent and no result, and its
-   * successor takes its request and lease, one try more, its send queued after the bounded poll delay of its tries, all
-   * in one write with the handled event that tells the owner (passUnsentTurn). Its planner hears nothing of it. Whether
-   * it did; a turn whose cancel was asked is not tried again.
+   * Tries `turn` again, which adapterErrorEnd found unsent by a fault of the harness, on a kind that retries, in an
+   * active task with a retry left under the policy's `ceiling`: it ends unsent and no result, and its successor takes
+   * its request and lease, one try more, its send queued after the bounded poll delay of its tries, all in one write
+   * with the handled event that tells the owner (passUnsentTurn). Its planner hears nothing of it. Whether it did; a
+   * turn whose cancel was asked is not tried again.
    */
-  private async triedAgain(turn: NativeTurnRecord, error: unknown): Promise<boolean> {
-    if (TURN_KINDS[turn.request.requestKind].onMadeNothing !== 'retry' || !harnessFault(error)) return false;
-    const [task, policy] = await Promise.all([this.database.readTask(turn.taskId), this.database.readPolicy()]);
+  private async triedAgain(turn: NativeTurnRecord, why: string, ceiling: number): Promise<boolean> {
     const tries = turn.retryCount ?? 0;
-    const autonomy = policy?.policy.autonomy;
-    if (task?.state !== 'active' || retriesSpent(tries, autonomy)) return false;
-    // Retries are left only under a saved policy (retriesSpent).
-    const ceiling = autonomy!.max_retries_per_attempt;
     const successorId = this.id('attempt');
     const at = this.clock.now();
-    const detail = `${turn.request.requestKind} turn retry ${tries + 1} of ${ceiling}: ${message(error)}`;
+    const detail = `${turn.request.requestKind} turn retry ${tries + 1} of ${ceiling}: ${why}`;
     const event = this.event(turn.taskId, 'coordinator', 'operation_retrying', { detail, attemptId: turn.attemptId }, at);
     const send = {
       ...this.queue('send', turn.taskId, { attemptId: successorId }, at),
       availableAt: this.clock.after(boundedPollDelay(tries)),
     };
-    if (!await this.database.passUnsentTurn(turn.attemptId, message(error), at, {
+    if (!await this.database.passUnsentTurn(turn.attemptId, why, at, {
       attemptId: successorId, send, event: { ...event, handledAt: at },
     })) return false;
     this.emit({ type: 'operation_retrying', taskId: turn.taskId, detail });
@@ -736,45 +736,6 @@ export class TurnProcessor extends CoordinatorProcessorBase {
     await this.failTurn(turn,
       `native delivery stayed unknown (${why}); ${cause}, so the turn may have been sent and was not sent again`);
     return false;
-  }
-
-  /**
-   * A turn whose surface proved it pressed nothing never reached the product, and is not tried again: it fails now as
-   * unsent, with the kind of failure that surface gave, for its consumer to read: a worker's step is blocked naming it,
-   * and its task routes again; an Ask's owner hears why. A turn of a kind whose lost turns fail (a router turn) that a
-   * fault of the harness made nothing past its tries gives up its chat as a lost turn does, and its run asks again in a
-   * new chat. Any other failure stands.
-   */
-  private async failedUnsent(turn: NativeTurnRecord, error: unknown): Promise<boolean> {
-    if (!(error instanceof AdapterOperationError) || !error.madeNothing) return false;
-    if (harnessFault(error) && TURN_KINDS[turn.request.requestKind].onLost === 'fail') {
-      await failLostTurn(this.kinds, turn, `its chat made nothing past its retries: ${message(error)}`, { unsent: true });
-      return true;
-    }
-    await this.failTurn(turn, message(error), { unsent: true, classification: error.classification });
-    return true;
-  }
-
-  /**
-   * A turn whose page shows its reply ended without an answer was sent and will not complete: it fails as delivered,
-   * whatever its send left uncertain, and is never resent.
-   */
-  private async failedOnPage(turn: NativeTurnRecord, session: NativeSessionRecord, error: unknown): Promise<boolean> {
-    if (!(error instanceof NativeTurnFailedError)) return false;
-    const usageLimit = error instanceof NativeUsageLimitError;
-    if (usageLimit) await this.recordResourceObservation(turn, usageLimitObservation(session.requested, this.clock.now()));
-    await this.failTurn({ ...turn, state: { ...turn.state, delivery: 'acknowledged' } }, message(error),
-      usageLimit ? { usageLimit } : undefined);
-    return true;
-  }
-
-  /** A turn whose page is gone is lost; one of a kind whose lost turns fail ends here, and any other's error stands. */
-  private async failedAsLost(turn: NativeTurnRecord, error: unknown): Promise<boolean> {
-    if (!(error instanceof NativeSessionLostError) || TURN_KINDS[turn.request.requestKind].onLost !== 'fail') {
-      return false;
-    }
-    await failLostTurn(this.kinds, turn, message(error), { unsent: !turn.sendStartedAt });
-    return true;
   }
 
   /** Fails a turn by its kind's record of a failure. */
@@ -918,6 +879,83 @@ function usageLimitObservation(target: ResolvedTarget, observedAt: string): Subs
  */
 function surfaceReloads(adapter: NativeAdapter | undefined): boolean | undefined {
   return adapter === undefined ? undefined : adapter.reloadAfterMs !== undefined;
+}
+
+/** The facts an adapter error's ending turns on, read once by endOnAdapterError. */
+export interface AdapterErrorFacts {
+  error: unknown;
+  /** What the failed item did to its turn: a send's prepare or submit, a read (observe, reconcile, collect), a cancel. */
+  operation: 'send' | 'read' | 'cancel';
+  kind: Pick<(typeof TURN_KINDS)[keyof typeof TURN_KINDS], 'onLost' | 'onMadeNothing'>;
+  deliveryUnknown: boolean;
+  sendStarted: boolean;
+  /** The read was the one that loads the turn's conversation again. */
+  reload: boolean;
+  /** The turn's task is active and the policy leaves the turn a retry. */
+  retriesLeft: boolean;
+}
+
+/** How a turn's item ends on an adapter error that is not the coordinator's own fault. */
+export type AdapterErrorEnd =
+  /** A send's page was busy: it waits by the busy rule, then fails unsent (sentBusy). */
+  | { end: 'busy_send'; busy: NativeSessionBusyError }
+  /** A taken turn's read was refused busy: it waits until the turn-time limit, then takes that limit's outcome. */
+  | { end: 'busy_held_read'; busy: NativeSessionBusyError }
+  /** The page is gone, and the turn's kind fails its lost turns. */
+  | { end: 'lost' }
+  /** The page shows the turn failed: it ends as taken, a usage limit also recorded against its pool. */
+  | { end: 'failed_on_page'; usageLimit: boolean }
+  /**
+   * The turn never reached the product: tried again where `retry`, else it fails unsent, as a lost turn of its kind
+   * (`as: 'lost'`) or with the surface's classification.
+   */
+  | { end: 'unsent'; retry: boolean; as: 'lost' | 'failed'; classification?: TurnFailure['classification'] }
+  /** A submit failed once its send began: its delivery is unknown, and it is read. */
+  | { end: 'delivery_unknown' }
+  /** The product could not cancel the turn; a busy page is first waited on. */
+  | { end: 'cancel_refused'; busy?: NativeSessionBusyError }
+  /** A read failed: tried again within the policy where `retry`, then the turn ends as unreadable (unreadableTurn). */
+  | { end: 'unread'; retry: boolean; busy?: NativeSessionBusyError };
+
+/**
+ * The one rule for how a send, read or cancel of a turn ends on an adapter error, in this order:
+ * 1. a busy page pressed and read nothing: a send waits by the busy rule; a read of a taken turn waits until the turn
+ *    has run past the turn-time limit, then takes that limit's outcome; a read of a turn of unknown delivery, or a
+ *    cancel, waits likewise and, past the limit, ends as such an item ends any other error (5), without a retry;
+ * 2. a lost page ends a turn of a kind whose lost turns fail;
+ * 3. a page that shows the turn failed ends it as taken;
+ * 4. a turn proved unsent (NativeTurnNotSentError, on any operation), a send's own prepare or submit that made nothing,
+ *    or any error before the turn's send began, ends unsent: tried again where a fault of the harness made nothing
+ *    (harnessFault) on a kind that retries, while retries are left; otherwise failed, a kind whose lost turns fail
+ *    giving up its chat where a fault of the harness made nothing. A read or cancel that made nothing says nothing of
+ *    the turn's send, and goes on to 5;
+ * 5. any other error: a submit leaves its delivery unknown, and the turn is read; a cancel is one the product could
+ *    not make; a read is tried again within the policy, unless it was the read that loads the conversation again, then
+ *    ends as an unreadable turn does.
+ */
+export function adapterErrorEnd(facts: AdapterErrorFacts): AdapterErrorEnd {
+  const { error, operation, kind } = facts;
+  if (error instanceof NativeSessionBusyError) {
+    if (operation === 'send') return { end: 'busy_send', busy: error };
+    if (operation === 'cancel') return { end: 'cancel_refused', busy: error };
+    return facts.deliveryUnknown ? { end: 'unread', retry: false, busy: error } : { end: 'busy_held_read', busy: error };
+  }
+  if (error instanceof NativeSessionLostError && kind.onLost === 'fail') return { end: 'lost' };
+  if (error instanceof NativeTurnFailedError) return { end: 'failed_on_page', usageLimit: error instanceof NativeUsageLimitError };
+  const madeNothing = error instanceof AdapterOperationError && error.madeNothing;
+  if (error instanceof NativeTurnNotSentError || (operation === 'send' && madeNothing) || !facts.sendStarted) {
+    const harness = harnessFault(error);
+    return {
+      end: 'unsent',
+      retry: harness && kind.onMadeNothing === 'retry' && facts.retriesLeft,
+      as: harness && kind.onLost === 'fail' ? 'lost' : 'failed',
+      // Only a surface that proved it made nothing classifies why.
+      classification: madeNothing ? (error as AdapterOperationError).classification : undefined,
+    };
+  }
+  if (operation === 'send') return { end: 'delivery_unknown' };
+  if (operation === 'cancel') return { end: 'cancel_refused' };
+  return { end: 'unread', retry: !facts.reload };
 }
 
 /**

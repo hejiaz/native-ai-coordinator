@@ -1,7 +1,7 @@
 import { FINISHED_GOAL_STATES } from '@native-ai/shared/browser';
 
 import type { ApprovalSummary, ReadResults, TaskSummary } from '../shared/contracts.ts';
-import { clockTime, PHASE_WORDS, plural, TASK_STATUS_WORDS } from './format.ts';
+import { clockTime, PHASE_WORDS, plural } from './format.ts';
 
 type Task = ReadResults['task'];
 
@@ -29,17 +29,16 @@ function list(names: readonly string[]): string {
 }
 
 /**
- * A task's state in one line, from its own read: its phase, then each thing it waits on its owner for, once and in
- * the task list's order, by who asks; with nothing waiting, the seats a stop still waits for, the seats waiting for a
- * native turn, or the seats whose step failed while it still matters (the task is neither finished nor being
- * stopped); and the turn budget once it runs low. A healthy task says its phase alone: main's headline is not repeated.
+ * A task's state in one line: its phase, then what it waits on its owner for, else the seats still waiting or failed,
+ * and the turn budget once low. A healthy task says its phase alone.
  */
 export function stateLine(task: Task, approvals: readonly ApprovalSummary[]): StateLineModel {
-  const { phase, headline } = task.progress.summary;
+  const { phase, pauseText } = task.progress.summary;
+  const paused = pauseText ? `Task is paused: ${pauseText}` : 'Paused until you look';
   const uncertain = task.team.members.find(({ activity }) => activity === 'uncertain')?.identity.displayName;
   const clauses: StateClause[] = task.progress.attention.map((need) => {
     const action = LINKS[need.kind];
-    return { text: needSentence(need, task.taskId, approvals, { paused: headline, ...uncertain ? { uncertain } : {} }),
+    return { text: needSentence(need, task.taskId, approvals, { paused, ...uncertain ? { uncertain } : {} }),
       tone: 'attention', ...action ? { action } : {} };
   });
   const named = (activity: string) => [...new Set(task.team.members.filter((member) => member.activity === activity)
@@ -119,10 +118,3 @@ export function attentionLine(summary: TaskSummary, approvals: readonly Approval
   return needSentence(first, summary.taskId, approvals, { paused: 'Paused until you look' });
 }
 
-/** A task list row's one word: Needs you while it waits on its owner, else its state unless it is working. */
-export function taskWord(summary: TaskSummary): { text: string; tone: 'attention' | 'neutral' } | undefined {
-  if (summary.attention.length > 0) return { text: 'Needs you', tone: 'attention' };
-  if (summary.status === 'active') return undefined;
-  return Object.hasOwn(TASK_STATUS_WORDS, summary.status)
-    ? { text: TASK_STATUS_WORDS[summary.status as keyof typeof TASK_STATUS_WORDS], tone: 'neutral' } : undefined;
-}

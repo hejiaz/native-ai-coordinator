@@ -1,5 +1,3 @@
-import type { GoalState } from '@native-ai/shared/browser';
-
 import type {
   ApprovalSummary, ReadResults, TaskConversationItem, TaskProgressProjection, TeamActivity,
 } from '../shared/contracts.ts';
@@ -120,11 +118,6 @@ type Delivery = Extract<TaskConversationItem, { kind: 'user_instruction' }>['del
 type Relevance = Extract<TaskConversationItem, { kind: 'native_outcome' }>['relevance'];
 type SideQuestionState = Extract<TaskConversationItem, { kind: 'side_question' }>['state'];
 
-/** A task's goal state, as the task list names it. */
-export const TASK_STATUS_WORDS: Readonly<Record<GoalState, string>> = {
-  active: 'Working', paused: 'Paused', stopped: 'Stopped', completed: 'Finished',
-};
-
 /** A task's phase, the first word of its state line. */
 export const PHASE_WORDS: Readonly<Record<Phase, string>> = {
   planning: 'Planning', queued: 'Queued', working: 'Working', waiting: 'Waiting', collecting: 'Collecting results',
@@ -161,9 +154,6 @@ export const STEP_STATE_WORDS: Readonly<Record<string, string>> = {
   requested: 'Cancel requested', refused: 'Refused', denied: 'Denied',
 };
 
-export const STEP_STATE_TONES: Readonly<Record<string, Tone>> = {
-  running: 'moving', completed: 'done', failed: 'failed',
-};
 
 /** A step's state word; a running step says what it is doing, as its seat does. */
 export function stepWord(status: string): string | undefined {
@@ -244,11 +234,6 @@ export const TERMS_WORDS: Readonly<Record<'compatible' | 'ambiguous' | 'incompat
 
 export const TERMS_TONES: Readonly<Record<string, Tone>> = { incompatible: 'attention' };
 
-/** How an account signs in. */
-export const METHOD_WORDS: Readonly<Record<'browser' | 'official_client', string>> = {
-  browser: 'In the browser', official_client: 'Official app',
-};
-
 /** How an account is paid for; an unknown basis says nothing. */
 export const BILLING_WORDS: Readonly<Record<string, string>> = {
   subscription: 'On your subscription', api: 'Billed per use',
@@ -266,17 +251,12 @@ export const ALLOWANCE_SOURCE_WORDS: Readonly<Record<string, string>> = {
   completion_metadata: 'read from the last answer', local_ledger: 'counted on this computer',
 };
 
-/** Whether a file a seat received is still the file's version; a current one says nothing. */
-export const PIN_WORDS: Readonly<Record<'current' | 'stale' | 'unknown', string | null>> = {
-  current: null, stale: 'older version', unknown: 'version not known',
-};
 
 /** A file's readiness. */
 export const READINESS_WORDS: Readonly<Record<'writing' | 'ready' | 'superseded' | 'unavailable', string>> = {
   writing: 'Writing…', ready: 'Ready', superseded: 'Older version', unavailable: 'Unavailable',
 };
 
-export const READINESS_TONES: Readonly<Record<string, Tone>> = { writing: 'moving' };
 
 /** A local job. */
 export const JOB_WORDS: Readonly<Record<
@@ -302,20 +282,7 @@ export const WORKTREE_TONES: Readonly<Record<string, Tone>> = {
   integrating: 'moving', integrated: 'done', removing: 'moving',
 };
 
-/** Phone access. */
-export const REMOTE_WORDS: Readonly<Record<'stopped' | 'running' | 'failed', string>> = {
-  stopped: 'Off', running: 'On', failed: 'Could not start',
-};
 
-export const REMOTE_TONES: Readonly<Record<string, Tone>> = { running: 'done', failed: 'failed' };
-
-/** The app's own update. */
-export const UPDATE_WORDS: Readonly<Record<'disabled' | 'idle' | 'ready' | 'deferred' | 'installing', string>> = {
-  disabled: 'Updates off', idle: 'Up to date', ready: 'Update ready', deferred: 'Update deferred',
-  installing: 'Installing…',
-};
-
-export const UPDATE_TONES: Readonly<Record<string, Tone>> = { ready: 'moving', installing: 'moving' };
 
 /** Whether the app's diagnostic log is being written. */
 export const DIAGNOSTICS_WORDS: Readonly<Record<'healthy' | 'failed', string>> = {

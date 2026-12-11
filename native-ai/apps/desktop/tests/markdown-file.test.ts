@@ -32,11 +32,11 @@ test('Markdown rendering draws bold as bold and a numbered list as a list, escap
     '- a bullet',
   ].join('\n'));
   assert.match(html, /<p><strong>Positioning:<\/strong> control without &lt;b&gt;complexity&lt;\/b&gt;\.<\/p>/);
-  assert.match(html, new RegExp('<ol><li>The audience evidence is being checked\\.</li>'
-    + '<li><strong>Pricing</strong> waits for the page\\.</li></ol>'));
-  assert.match(html, /<ul><li>a bullet<\/li><\/ul>/);
+  assert.match(html, new RegExp('<ol>\\s*<li>The audience evidence is being checked\\.</li>\\s*'
+    + '<li><strong>Pricing</strong> waits for the page\\.</li>\\s*</ol>'));
+  assert.match(html, /<ul>\s*<li>a bullet<\/li>\s*<\/ul>/);
   assert.doesNotMatch(html, /\*\*/);
-  assert.equal(renderSafeMarkdown('a ** lone pair'), '<p>a ** lone pair</p>', 'an unclosed marker stays as written');
+  assert.match(renderSafeMarkdown('a ** lone pair'), /^<p>a \*\* lone pair<\/p>\s*$/, 'an unclosed marker stays as written');
 });
 
 test('the file view renders markdown through the safe renderer instead of a plain text preformatted block', () => {
@@ -65,5 +65,50 @@ test('markdown within the render bound still renders as markdown', () => {
   const content = `${'# heading\n'.repeat(1024)}# last`;
   const html = renderToStaticMarkup(SafeFilePreview({ mediaType: 'markdown', content }));
   assert.match(html, /class="markdown-preview"/);
-  assert.match(html, /<h1>last<\/h1><\/div>$/);
+  assert.match(html, /<h1>last<\/h1>\s*<\/div>$/);
+});
+
+test('Markdown rendering draws what model replies use: italics, quotes, tables, nested lists and strike-through', () => {
+  const html = renderSafeMarkdown([
+    'An *emphasised* word and ~~a withdrawn claim~~.',
+    '',
+    '> A quoted source line.',
+    '',
+    '| Model | Score |',
+    '| --- | --- |',
+    '| A | **11** |',
+    '',
+    '- outer',
+    '  - inner',
+  ].join('\n'));
+  assert.match(html, /<em>emphasised<\/em>/);
+  assert.match(html, /<s>a withdrawn claim<\/s>/);
+  assert.match(html, /<blockquote>\s*<p>A quoted source line\.<\/p>\s*<\/blockquote>/);
+  assert.match(html, /<table>[\s\S]*<th>Model<\/th>[\s\S]*<td><strong>11<\/strong><\/td>[\s\S]*<\/table>/);
+  assert.match(html, /<li>outer\s*<ul>\s*<li>inner<\/li>/);
+});
+
+test('Markdown rendering draws no images and links only to HTTP(S), and stays fast on a long line of open markers', () => {
+  const html = renderSafeMarkdown([
+    '![tracker](https://example.com/pixel.png)',
+    '[mail](mailto:someone@example.com) [file](file:///etc/passwd) [data](data:text/html,x) <https://example.com/auto>',
+  ].join('\n'));
+  assert.doesNotMatch(html, /<img/i);
+  assert.doesNotMatch(html, /href="(?:mailto|file|data):/);
+  assert.match(html, /href="https:\/\/example\.com\/auto"/);
+  // Time grows with the line, not its square: a wall-clock limit fails on a busy machine, a ratio does not.
+  const fastest = (length: number) => Math.min(...[0, 1, 2].map(() => {
+    const started = performance.now();
+    renderSafeMarkdown('['.repeat(length));
+    return performance.now() - started;
+  }));
+  const ratio = fastest(256 * 1024) / Math.max(fastest(32 * 1024), 1);
+  assert.ok(ratio < 24, `8 times the markers take ${ratio.toFixed(1)} times as long; a quadratic renderer takes about 64`);
+});
+
+test('Markdown rendering keeps a single line break and sets no inline style, which the window policy refuses', () => {
+  assert.match(renderSafeMarkdown('Step 1: read\nStep 2: write'), /Step 1: read<br>\s*Step 2: write/);
+  const table = renderSafeMarkdown('| a | b | c |\n|:--|--:|:-:|\n| 1 | 2 | 3 |');
+  assert.match(table, /<td class="align-right">2<\/td>/);
+  assert.doesNotMatch(table, /style=/);
 });

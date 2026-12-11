@@ -40,8 +40,7 @@ const progress = (input: Omit<Parameters<typeof taskProgressProjection>[0], 'att
 test('a goal receipt comes from its planner turn, while an uncertain worker still holds the task', () => {
   const [goal] = taskConversationTimeline([instruction], [worker], [], [], [], { ...producers, planner });
   assert.equal(goal?.kind === 'user_instruction' && goal.delivery, 'used_for_routing');
-  assert.equal(progress(progressInput).summary.headline,
-    '1 delivery is uncertain and will not be retried automatically.');
+  assert.equal(progress(progressInput).summary.phase, 'recovering');
   assert.equal(worker.state.delivery, 'unknown', 'the worker delivery evidence is untouched');
 });
 
@@ -89,9 +88,9 @@ test('a failed open\'s pause uses the current pause event category in plain word
     payload: { detail: 'another operation failed', operation: 'collect' } };
   const events = [pause, later];
   const read = progress({ ...progressInput, task: paused, attempts: [], events });
-  assert.equal(read.summary.headline, 'Task is paused: the selected product could not open a chat.');
+  assert.equal(read.summary.pauseText, 'the selected product could not open a chat.');
   assert.equal((events[0]!.payload as { detail: string }).detail, failure);
   const ownerPause = { ...paused, ownerPaused: true as const, pauseReason: 'you paused it' };
-  assert.equal(progress({ ...progressInput, task: ownerPause, attempts: [], events }).summary.headline,
-    'Task is paused: you paused it', 'an earlier failure does not replace the current pause');
+  assert.equal(progress({ ...progressInput, task: ownerPause, attempts: [], events }).summary.pauseText,
+    'you paused it', 'an earlier failure does not replace the current pause');
 });

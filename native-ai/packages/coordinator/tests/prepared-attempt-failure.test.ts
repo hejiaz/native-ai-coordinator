@@ -49,7 +49,7 @@ async function preparedAttempt(t: TestContext): Promise<CoordinatorDatabase> {
     queueItemId: 'route', taskId: 'task', kind: 'route', urgency: 1, availableAt: AT,
     leaseOwner: null, leaseExpiresAt: null, state: 'done', payload: {}, createdAt: AT, updatedAt: AT,
   });
-  await database.putSession('workspace', {
+  await database.putSession({
     sessionId: 'session', controlRevision: 1, purpose: 'worker', requested: target,
     nativeLocator: 'native:one', observedModel: 'model', observedEffort: 'provider_default',
     evidence: 'control_observed', workspaceBindingIds: ['workspace'],

@@ -965,7 +965,7 @@ function taskResult(status: string, revision: number): ReadResults['task'] {
       taskId: 'task:1',
       nativeTurnBudget: { remaining: 7, limit: 8 },
       summary: {
-        phase: status === 'stopped' ? 'stopped' : 'waiting', headline: 'Waiting.', activeAssignments: 0,
+        phase: status === 'stopped' ? 'stopped' : 'waiting', activeAssignments: 0,
         queuedAssignments: 0, connectivity: 'unknown', updatedAt: '2026-01-01T00:00:00Z',
       },
       milestones: [], attention: [],

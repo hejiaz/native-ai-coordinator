@@ -12,7 +12,6 @@ import {
   liveStage,
   promotedAllowance,
   replayStage,
-  seatLifecycle,
   stageFit,
   stageSplit,
   type StageSeat,
@@ -425,26 +424,6 @@ function resource(resourceId: string, providerId: string, accountBindingId: stri
     ...(resetsAt ? { binding: { windowId: 'weekly', kind: 'weekly' as const, resetsAt } } : {}),
   };
 }
-
-test('a seat shows its current assignment\'s lifecycle from its session, which keeps every assignment', () => {
-  const team = visualTeam('team');
-  const member = team.members.find(({ sessionId }) => sessionId === 'session:research');
-  const lifecycle = {
-    delivery: 'acknowledged', turn: 'running', artifact: 'pending', assignment: 'running',
-    cancellation: 'not_requested',
-  };
-  const finished = { ...lifecycle, turn: 'completed', assignment: 'completed' };
-  const session = {
-    assignments: [
-      { assignmentId: 'assignment:earlier', lifecycle: finished },
-      { assignmentId: member!.current!.assignmentId, lifecycle },
-      { assignmentId: 'assignment:later', lifecycle: finished },
-    ],
-  } as unknown as ReadResults['task']['sessions'][number];
-  assert.deepEqual(seatLifecycle(member, session), lifecycle, 'the current assignment\'s, among the session\'s others');
-  assert.equal(seatLifecycle(member, { ...session, assignments: [] }), undefined);
-  assert.equal(seatLifecycle(undefined, session), undefined);
-});
 
 test('a seat and the planner name a native default model as every other view does', () => {
   const team = visualTeam('team');

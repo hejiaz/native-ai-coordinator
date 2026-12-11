@@ -1,6 +1,6 @@
 {
   "name": "@native-ai/shared",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Shared utilities, domain types and the schemas that define them. Consumed by the endpoint module and by callers.",
   "type": "module",

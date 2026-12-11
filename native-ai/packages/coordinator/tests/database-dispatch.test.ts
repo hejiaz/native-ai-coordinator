@@ -44,13 +44,13 @@ test('one live provider conversation has only one durable owner across workspace
     evidence: 'control_observed', workspaceBindingIds: [sessionId === 'session:a' ? 'workspace:a' : 'workspace:b'],
     state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
   });
-  await database.putSession('workspace:a', session('session:a'));
+  await database.putSession(session('session:a'));
   await assert.rejects(
-    () => database.putSession('workspace:b', session('session:b')),
+    () => database.putSession(session('session:b')),
     /UNIQUE constraint failed/,
   );
   await database.closeSession('session:a', at, '2026-09-19T00:00:01.000Z');
-  await database.putSession('workspace:b', session('session:b'));
+  await database.putSession(session('session:b'));
 });
 
 test('closing or reattaching an exact session is revision checked', async (t) => {
@@ -73,7 +73,7 @@ test('closing or reattaching an exact session is revision checked', async (t) =>
     evidence: 'control_observed', workspaceBindingIds: ['workspace'],
     state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
   };
-  await database.putSession('workspace', session);
+  await database.putSession(session);
   const identity = {
     observed: { accountAlias: 'Renamed', nativeModeId: 'work', modelId: 'model', effortId: 'default' },
     nativeLocator: 'conversation', evidence: 'control_observed' as const,
@@ -121,7 +121,7 @@ test('a turn holds its lease and its session alike until its turn state is final
       key: { providerId: 'provider', accountBindingId: 'account', nativeModeId: 'mode', modelId: 'model',
         effortId: 'provider_default' },
     };
-    await database.putSession('workspace', {
+    await database.putSession({
       sessionId: 'session', controlRevision: 1, purpose: 'worker', requested: target, nativeLocator: 'session',
       observedModel: 'model', observedEffort: 'provider_default', evidence: 'control_observed',
       workspaceBindingIds: ['workspace'], state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
@@ -232,7 +232,7 @@ test('dispatch reservations serialize capacity pools', async (t) => {
     const assignmentId = `assignment-${suffix}`;
     const attemptId = `attempt-${suffix}`;
     if (!(await database.readSession(sessionId))) {
-      await database.putSession('workspace', {
+      await database.putSession({
         sessionId, controlRevision: 1, purpose: 'worker', requested: resolved, nativeLocator: sessionId,
         observedModel: resolved.key.modelId, observedEffort: 'provider_default', evidence: 'control_observed',
         workspaceBindingIds: ['workspace'], state: 'ready',
@@ -302,7 +302,7 @@ test('dispatch reservations serialize capacity pools', async (t) => {
     observedEffort: 'provider_default', evidence: 'control_observed', workspaceBindingIds: ['workspace'],
     state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
   };
-  await database.putSession('workspace', routerSession);
+  await database.putSession(routerSession);
   const routerTurnRequest = (attemptId: string, taskId: string): RouterTurnRequest => ({
     ...routerRequest(attemptId), taskId, assignmentId: `router:${taskId}`,
   });
@@ -348,7 +348,7 @@ test('dispatch reservations serialize capacity pools', async (t) => {
   const secondSession: NativeSessionRecord = {
     ...routerSession, sessionId: 'session-router-2', routerTaskId: 'task-2', nativeLocator: 'router-2',
   };
-  await database.putSession('workspace', secondSession);
+  await database.putSession(secondSession);
   const secondRouter = {
     ...routerAttempt, routingRunId: 'router-run-2', attemptId: 'attempt-router-2', taskId: 'task-2',
     sessionId: 'session-router-2',
@@ -423,95 +423,73 @@ test('every persisted full canonical record is structurally validated before sta
     attemptId: 'attempt', taskId: 'task', assignmentId: 'assignment', instructionRevision: 1,
     objective: 'work', inputArtifactIds: [],
   });
-  const cases: Array<{ table: string; sql: string; values: unknown[]; error: RegExp }> = [
+  const cases: Array<{ table: string; id: string; payload: object; error: RegExp }> = [
     {
       table: 'workspaces',
-      sql: 'INSERT INTO workspaces VALUES (?, ?, ?, ?, ?)',
-      values: ['workspace', '/workspace', JSON.stringify({
+      id: 'workspace', payload: {
         workspaceId: 'workspace', rootPath: '/workspace', additionalRootPaths: [], displayName: 7,
         accountParticipation: [],
-      }), at, at],
+      },
       error: /workspace\.displayName must be a non-empty string/,
     },
     {
       table: 'job_templates',
-      sql: 'INSERT INTO job_templates VALUES (?, ?, ?, ?, ?, ?)',
-      values: ['template', 'workspace', 1, JSON.stringify({
+      id: 'template', payload: {
         version: 1, templateId: 'template', workspaceId: 'workspace', label: '', executable: '/bin/tool',
         executableSha256: 'a'.repeat(64), fixedArgs: [], allowUserArgs: false, timeoutMs: 1, revision: 1,
         createdAt: at, updatedAt: at,
-      }), at, at],
+      },
       error: /job template\.label must be a non-empty string/,
     },
     {
       table: 'tasks',
-      sql: `INSERT INTO tasks(
-        task_id, workspace_id, state, instruction_revision, policy_revision,
-        planning_preference_revision, control_revision, remaining_turn_budget, payload_json, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      values: ['task', 'workspace', 'active', 1, 1, 1, 1, 1, JSON.stringify({
+      id: 'task', payload: {
         ...taskAuthority(1),
         taskId: 'task', workspaceId: 'workspace', goal: 'goal', instructionRevision: 1, policyRevision: 1,
         state: 'active', remainingTurnBudget: 1, constraints: { pinModels: [4] },
         createdAt: at, updatedAt: at,
-      }), at, at],
+      },
       error: /task\.constraints\.pinModels/,
     },
     {
       table: 'instructions',
-      sql: 'INSERT INTO instructions VALUES (?, ?, ?, ?, ?)',
-      values: ['instruction', 'task', 1, JSON.stringify({
+      id: 'instruction', payload: {
         instructionId: 'instruction', taskId: 'task', revision: 1, text: 9, createdAt: at,
-      }), at],
+      },
       error: /instruction\.text/,
     },
     {
       table: 'native_sessions',
-      sql: `INSERT INTO native_sessions(
-        session_id, workspace_id, provider_id, account_binding_id, native_mode_id, native_locator,
-        state, control_revision, payload_json, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      values: ['session', 'workspace', 'provider', 'account', 'mode', 'locator', 'ready', 1, JSON.stringify({
+      id: 'session', payload: {
         sessionId: 'session', controlRevision: 1, purpose: 'worker', requested: target, nativeLocator: 'locator',
         observedModel: 8, observedEffort: null, evidence: 'control_observed', workspaceBindingIds: ['workspace'],
         state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
-      }), at],
+      },
       error: /session\.observedModel/,
     },
     {
       table: 'assignments',
-      sql: 'INSERT INTO assignments VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      values: ['assignment', 'task', 'session', 'queued', 1, JSON.stringify({
+      id: 'assignment', payload: {
         ...assignmentAuthority('invalid-record'),
         assignmentId: 'assignment', taskId: 'task', sessionId: 'session', objective: 42,
         deliveryFingerprint: 'fingerprint', instructionRevision: 1,
         state: 'queued', createdAt: at, updatedAt: at,
-      }), at, at],
+      },
       error: /assignment\.objective/,
     },
     {
       table: 'attempts',
-      sql: `INSERT INTO attempts(
-        attempt_id, kind, task_id, assignment_id, session_id, capacity_pool_id, delivery_fingerprint,
-        delivery_state, turn_state, artifact_state, send_started_at, payload_json, prepared_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      values: ['attempt', 'worker', 'task', 'assignment', 'session', 'pool', 'fingerprint', 'prepared', 'not_started', 'pending',
-        null, JSON.stringify({
+      id: 'attempt', payload: {
           attemptId: 'attempt', request: { ...request, objective: 9 }, taskId: 'task',
           sessionId: 'session', transport: 'fake', capacityPoolId: 'pool',
           policyRevision: 1, deliveryFingerprint: 'fingerprint',
           state, preparedAt: at, updatedAt: at, resultArtifactIds: [],
-        }), at, at],
+        },
       error: /attempt\.request\.objective must be a non-empty string/,
     },
     {
       table: 'attempts',
-      sql: `INSERT INTO attempts(
-        attempt_id, kind, task_id, assignment_id, session_id, capacity_pool_id, delivery_fingerprint,
-        delivery_state, turn_state, artifact_state, send_started_at, payload_json, prepared_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      values: ['attempt', 'worker', 'task', 'assignment', 'session', 'pool', 'fingerprint', 'prepared', 'not_started', 'pending',
-        null, JSON.stringify({
+      id: 'attempt', payload: {
           attemptId: 'attempt', request: {
             requestKind: 'worker', attemptId: 'attempt', taskId: 'task', assignmentId: 'assignment', instructionRevision: 1,
             objective: 'unversioned work', inputArtifactIds: [],
@@ -519,91 +497,75 @@ test('every persisted full canonical record is structurally validated before sta
           transport: 'fake', capacityPoolId: 'pool',
           policyRevision: 1, deliveryFingerprint: 'fingerprint',
           state, preparedAt: at, updatedAt: at, resultArtifactIds: [],
-        }), at, at],
+        },
       error: /attempt\.request\.version is required/,
     },
     {
       table: 'artifacts',
-      sql: 'INSERT INTO artifacts VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      values: ['artifact', 'task', 'assignment', 'workspace', 'writing', null, JSON.stringify({
+      id: 'artifact', payload: {
         artifactId: 'artifact', workspaceId: 'workspace', relativePath: 5, readiness: 'writing',
         producerAttemptId: 'attempt', producerAssignmentId: 'assignment', provenance: 'native_write', accessMethod: 'live',
-      }), at],
+      },
       error: /artifact\.relativePath must be a non-empty string/,
     },
     {
       table: 'outcomes',
-      sql: 'INSERT INTO outcomes VALUES (?, ?, ?, ?, ?, ?)',
-      values: ['outcome', 'assignment', 'attempt', 1, JSON.stringify({
+      id: 'outcome', payload: {
         outcomeId: 'outcome', assignmentId: 'assignment', attemptId: 'attempt', instructionRevision: 1,
         reportedStatus: 'failed', conciseFinding: 'done', artifactIds: [], observedAt: at,
         disposition: 'incorporated',
-      }), at],
+      },
       error: /outcome\.reportedStatus must be one of/,
     },
     {
       table: 'approvals',
-      sql: 'INSERT INTO approvals VALUES (?, ?, ?, ?, ?)',
-      values: ['approval', 'task', 'pending', JSON.stringify({
+      id: 'approval', payload: {
         approvalId: 'approval', taskId: 'task', routingRunId: 'routing', summary: 'unversioned approval',
         decision: 'pending',
-      }), at],
+      },
       error: /approval\.version is required/,
     },
     {
       table: 'attempts',
-      sql: `INSERT INTO attempts(
-        attempt_id, kind, task_id, routing_run_id, session_id, capacity_pool_id,
-        delivery_state, turn_state, artifact_state, send_started_at, payload_json, prepared_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      values: ['router-attempt', 'router', 'task', 'routing', 'session', 'pool',
-        'prepared', 'not_started', 'pending', null, JSON.stringify({
+      id: 'router-attempt', payload: {
           routingRunId: 'routing', attemptId: 'router-attempt', taskId: 'task', sessionId: 'session',
           request: { ...request, requestKind: 'router', attemptId: 'router-attempt', objective: null }, transport: 'fake', capacityPoolId: 'pool',
           state, preparedAt: at, updatedAt: at,
-        }), at, at],
+        },
       error: /attempt\.request\.objective must be a non-empty string/,
     },
     {
       table: 'attempts',
-      sql: `INSERT INTO attempts(
-        attempt_id, kind, task_id, routing_run_id, session_id, capacity_pool_id,
-        delivery_state, turn_state, artifact_state, send_started_at, payload_json, prepared_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      values: ['router-attempt', 'router', 'task', 'routing', 'session', 'pool',
-        'prepared', 'not_started', 'pending', null, JSON.stringify({
+      id: 'router-attempt', payload: {
           routingRunId: 'routing', attemptId: 'router-attempt', taskId: 'task', sessionId: 'session',
           request: { ...routerRequest('router-attempt'), taskId: 'task' }, transport: 'fake', capacityPoolId: 'pool',
           state, preparedAt: at, updatedAt: at,
-        }), at, at],
+        },
       error: /attempt\.state\.artifact must be "not_expected"/,
     },
     {
       table: 'usage_records',
-      sql: 'INSERT INTO usage_records VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      values: ['usage', 'task', 'attempt', 'provider', 'turn', 'reported', JSON.stringify({
+      id: 'usage', payload: {
         usageId: 'usage', taskId: 'task', attemptId: 'attempt', providerMeasurement: 'provider', units: 'tokens',
         value: 'many', scope: 'turn', observedAt: at, confidence: 'reported',
-      }), at],
+      },
       error: /usage\.value must be a number of at least 0/,
     },
     {
       table: 'jobs',
-      sql: 'INSERT INTO jobs VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      values: ['job', 'workspace', 'controller', 'starting', 1000, JSON.stringify({
+      id: 'job', payload: {
         version: 1, jobId: 'job', workspaceId: 'workspace', ownerInstanceId: 'controller', executable: '/bin/tool',
         args: [], cwd: '/workspace', state: 'starting', timeoutMs: 1000, maxOutputBytesPerStream: 1000,
         createdAt: 'never', updatedAt: at, stdout: '', stderr: '', stdoutTruncated: false, stderrTruncated: false,
-      }), 'never', at],
+      },
       error: /job\.createdAt must be a timestamp/,
     },
     {
       table: 'worktrees',
-      sql: 'INSERT INTO worktrees VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      values: ['worktree', 'workspace', 'assignment', 'commit', 'active', JSON.stringify({
+      id: 'worktree', payload: {
         worktreeId: 'worktree', workspaceId: 'workspace', assignmentId: 'assignment', rootPath: 4,
         baselineCommit: 'commit', state: 'active', createdAt: at, updatedAt: at,
-      }), at, at],
+      },
       error: /worktree\.rootPath must be a non-empty string/,
     },
   ];
@@ -616,8 +578,17 @@ test('every persisted full canonical record is structurally validated before sta
     database.close();
     const raw = new DatabaseSync(databasePath);
     raw.exec('PRAGMA foreign_keys=OFF');
+    // Only a record's id and the row's own columns are written apart from the record.
+    const own: Record<string, string[]> = {
+      workspaces: ['created_at', 'updated_at'], artifacts: ['task_id', 'updated_at'], approvals: ['updated_at'],
+    };
+    const ownValues = (own[entry.table] ?? []).map(column => column === 'task_id' ? 'task' : at);
+    const idColumn = (raw.prepare(`SELECT name FROM pragma_table_info('${entry.table}') WHERE pk=1`).get() as
+      { name: string }).name;
+    const columns = [idColumn, 'payload_json', ...(own[entry.table] ?? [])];
     try {
-      raw.prepare(entry.sql).run(...entry.values as never[]);
+      raw.prepare(`INSERT INTO ${entry.table}(${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`)
+        .run(entry.id, JSON.stringify(entry.payload), ...ownValues);
     } catch (error) {
       throw new Error(`${entry.table} fixture insertion failed`, { cause: error });
     }
@@ -725,6 +696,11 @@ test('canonical durable records require every current authority and provenance f
       new RegExp(`${field} is not recognized`),
     );
   }
+  // The retired send marker of the rolled-back engine is not part of a turn, even empty.
+  assert.throws(
+    () => validateRecordForWrite('attempts', { ...attempt, nativeRunStart: null }),
+    /nativeRunStart is not recognized/,
+  );
   assert.throws(() => validateRecordForWrite('outcomes', omit(outcome, 'disposition')), /disposition/);
 
   // A session must have an owning workspace binding.
@@ -791,7 +767,7 @@ test('restart recovery reads every unsettled attempt again and never sends one i
     const sessionId = `session-${suffix}`;
     const assignmentId = `assignment-${suffix}`;
     const attemptId = `attempt-${suffix}`;
-    await database.putSession('workspace', {
+    await database.putSession({
       sessionId, controlRevision: 1, purpose: 'worker', requested: target, nativeLocator: sessionId,
       observedModel: 'model', observedEffort: 'provider_default', evidence: 'control_observed',
       workspaceBindingIds: ['workspace'], state: 'ready',
@@ -822,7 +798,7 @@ test('restart recovery reads every unsettled attempt again and never sends one i
     const original = await database.claimNextQueue('setup', at, '2026-09-19T00:00:10.000Z');
     assert.equal(original?.queueItemId, `original-${suffix}`);
   }
-  await database.putSession('workspace', {
+  await database.putSession({
     sessionId: 'session-overflow', controlRevision: 1, purpose: 'worker', requested: target,
     nativeLocator: 'session-overflow',
     observedModel: 'model', observedEffort: 'provider_default', evidence: 'control_observed',

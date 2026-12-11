@@ -2,9 +2,8 @@ import {
   coversTarget, reportsAllowance, routingRunOfEffect, type CoordinatorDatabase, type CoordinatorService,
 } from '@native-ai/coordinator';
 import {
-  FINISHED_GOAL_STATES, parse, parseStrict, UNRESOLVED_JOB_STATES, workspacePermitsTarget,
+  FINISHED_GOAL_STATES, parseStrict, UNRESOLVED_JOB_STATES, workspacePermitsTarget,
 } from '@native-ai/shared';
-import { TargetEvidence } from '@native-ai/routing';
 import { AGENT_FOLDER_ROOT, type ArtifactRef, type EventRecord, type TaskRecord } from '@native-ai/shared';
 import { manifestAccountGroup, manifestTermsDisclosures, manifestUnsupportedCandidates } from '@native-ai/endpoint/manifest';
 import { listWorkspaceTree, type WorkspaceMcpRuntimeManager } from '@native-ai/workspace';
@@ -372,9 +371,7 @@ function conversationProducers(
 async function shownTarget(
   database: CoordinatorDatabase, routingRunId: string, targetId: string,
 ): Promise<SeatIdentity | undefined> {
-  const recorded = (await database.readRoutingRun(routingRunId))?.payload.targets;
-  const shown = recorded === undefined ? undefined
-    : parse(TargetEvidence, recorded, 'routing run targets').offered.find((target) => target.targetId === targetId);
+  const shown = (await database.readRoutingTargets(routingRunId))?.offered.find((target) => target.targetId === targetId);
   return shown ? targetIdentity(shown) : undefined;
 }
 

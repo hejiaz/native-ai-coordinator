@@ -10,7 +10,7 @@ import {
 } from '@native-ai/coordinator';
 import type { CoordinatorEvent, EndpointResolver } from '@native-ai/coordinator';
 import { createDefaultPolicy } from '@native-ai/policy';
-import { canonicalJson, sha256, type ArtifactRef, type JobRecord } from '@native-ai/shared';
+import { type ArtifactRef, type JobRecord } from '@native-ai/shared';
 import {
   taskFolder,
   WorkspaceMcpRuntimeManager,
@@ -222,24 +222,7 @@ export async function createDesktopCoordinatorRuntime(
   return {
     facade: {
       command: async (request) => {
-        let receiptPending = false;
         try {
-          const receipt = await database.beginDesktopCommand(
-            request.requestId,
-            request.command,
-            sha256(canonicalJson({
-              command: request.command,
-              expectedRevision: request.expectedRevision,
-              payload: request.payload,
-            })),
-            new Date().toISOString(),
-          );
-          if (receipt.status === 'completed') return receipt.result as never;
-          if (receipt.status === 'failed') throw new Error(receipt.detail);
-          if (receipt.status === 'pending') {
-            throw new Error('command outcome is unknown; refresh durable state before issuing a new request');
-          }
-          receiptPending = true;
           const result = await executeDesktopCommand(
             request, service, database, workspaceTransfers,
           );
@@ -259,19 +242,10 @@ export async function createDesktopCoordinatorRuntime(
               await workspaceBridges.stop(bridge.workspaceId, bridge.connectionId);
             }
           }
-          await database.finishDesktopCommand(request.requestId, result, new Date().toISOString());
-          receiptPending = false;
           // Whatever a command wrote, every window and the phone read the whole app again.
           emit('state_changed', { scope: 'bootstrap' });
           return result;
         } catch (error) {
-          if (receiptPending) {
-            await database.failDesktopCommand(
-              request.requestId,
-              error instanceof Error ? error.message : 'command failed',
-              new Date().toISOString(),
-            ).catch(() => {});
-          }
           await recordDiagnostic('error', 'command_failed', { operation: request.command });
           throw error;
         } finally {

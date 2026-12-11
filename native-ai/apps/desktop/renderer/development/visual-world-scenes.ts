@@ -56,8 +56,6 @@ function launchScene(fixture: string): Scene {
   ];
   const scene: Scene = {
     taskId: 'task:launch', status: unknown ? 'paused' : 'active', phase: unknown ? 'paused' : 'working',
-    headline: unknown ? 'One delivery is uncertain and will not be retried automatically.'
-      : 'Codex is reviewing an older brief revision.',
     planner: unknown ? 'idle' : 'planning',
     ...unknown ? {} : { plannerSince: at('09:28') }, seats,
     waiting: [{ assignmentId: 'assignment:positioning', objective: 'Develop positioning alternatives',
@@ -100,7 +98,7 @@ function launchScene(fixture: string): Scene {
 
 function emailsScene(): Scene {
   return {
-    taskId: 'task:emails', status: 'active', phase: 'working', headline: '4 active assignments.',
+    taskId: 'task:emails', status: 'active', phase: 'working',
     budget: { remaining: 2, limit: 12 }, planner: 'idle',
     seats: [
       { product: 'cowork', activity: 'working', assignment: assignment('subjects',
@@ -162,8 +160,6 @@ function signupScene(fixture: string): Scene {
   const dispatch = fixture === 'dispatch';
   return {
     taskId: 'task:signup', status: 'active', phase: dispatch ? 'waiting' : 'planning',
-    headline: dispatch ? 'The planner asks before sending a step to Codex.' : 'Codex\'s step failed; the planner is '
-      + 'choosing the next one.',
     planner: dispatch ? 'idle' : 'planning', seats: SIGNUP_SEATS(!dispatch),
     outputs: [
       file('spec', 'signup-spec.md', 'ready', null, undefined, undefined, true),
@@ -192,7 +188,6 @@ function notesScene(fixture: string): Scene {
     taskId: 'task:notes', status: 'stopped', phase: stopped ? 'stopped' : 'stopping',
     // Stopped at 11:05, cancelling the step queued to check each app's offline mode.
     stop: { at: at('11:05'), queuedStepsCancelled: 1 },
-    headline: stopped ? 'Stopped. Files made so far are kept.' : 'Native cancellation is still pending.',
     planner: 'stopped',
     seats: [
       { product: 'research', activity: stopped ? 'stopped' : 'stopping', lifecycle: pending, assignment: assignment(
@@ -229,7 +224,7 @@ function notesScene(fixture: string): Scene {
 function narrativeScene(): Scene {
   return {
     taskId: 'task:narrative', status: 'paused', phase: 'paused',
-    headline: 'Task is paused: the planner has a question', planner: 'idle',
+    pauseText: 'the planner has a question', planner: 'idle',
     seats: [
       { product: 'cowork', activity: 'done', assignment: assignment('narrative-a',
         'Argue for "control without complexity"', 'completed', at('09:50')) },
@@ -255,7 +250,7 @@ function narrativeScene(): Scene {
 function webinarScene(): Scene {
   return {
     taskId: 'task:webinar', status: 'paused', phase: 'paused',
-    headline: 'Task is paused: the planner asked a question', planner: 'idle',
+    pauseText: 'the planner asked a question', planner: 'idle',
     seats: [
       { product: 'research', activity: 'done', assignment: assignment('audiences',
         'Find which audiences attend design-tool webinars', 'completed', at('09:40')) },
@@ -290,7 +285,6 @@ function finishedScene(fixture: string): Scene {
     taskId: failed ? 'task:deck' : 'task:faq', status: failed ? 'stopped' : 'completed',
     phase: failed ? 'stopped' : 'completed',
     ...failed ? { stop: { at: at('09:25'), queuedStepsCancelled: 0 } } : {},
-    headline: failed ? 'Stopped. Files made so far are kept.' : 'Task completion is recorded.',
     planner: failed ? 'stopped' : 'idle',
     seats: [
       { product: 'cowork', activity: failed ? 'failed' : 'done', assignment: assignment('faq',

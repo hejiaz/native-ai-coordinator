@@ -4,7 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import {
-  ARTIFACT_READINESS, ASSIGNMENT_STATES, BINDING_METHODS, GOAL_STATES, JOB_STATES,
+  ARTIFACT_READINESS, ASSIGNMENT_STATES, JOB_STATES,
   type v,
 } from '@native-ai/shared';
 
@@ -14,8 +14,8 @@ import type { DesktopAppState, ViewProps } from '../renderer/controller.ts';
 import * as format from '../renderer/format.ts';
 import {
   ACCOUNT_WORDS, ACTIVITY_WORDS, ALLOWANCE_WORDS, ATTRIBUTION_WORDS, DIAGNOSTICS_WORDS,
-  JOB_WORDS, METHOD_WORDS, PHASE_WORDS, READINESS_WORDS, RELEVANCE_WORDS, REMOTE_WORDS,
-  SCOPE_WORDS, SIDE_QUESTION_WORDS, STEP_STATE_WORDS, TASK_STATUS_WORDS, UPDATE_WORDS, WORKTREE_WORDS, approvalWords,
+  JOB_WORDS, PHASE_WORDS, READINESS_WORDS, RELEVANCE_WORDS,
+  SCOPE_WORDS, SIDE_QUESTION_WORDS, STEP_STATE_WORDS, WORKTREE_WORDS, approvalWords,
   backText, bytes, clockTime, compactCount, countdown, deliveryWords, duration, expiresIn, plural, relativeTime,
   shortHash,
 } from '../renderer/format.ts';
@@ -109,7 +109,6 @@ const entryIn = (table: Readonly<Record<string, string | null>>) => (value: stri
 
 test('every value each contract union allows has a user word with no underscore, or its table keeps it silent', () => {
   const unions: Array<[string, readonly string[], (value: string) => string | null | undefined]> = [
-    ['task status', GOAL_STATES, (value) => TASK_STATUS_WORDS[value as keyof typeof TASK_STATUS_WORDS]],
     ['phase', options(TaskProgressProjection, 'summary', 'phase'),
       (value) => PHASE_WORDS[value as keyof typeof PHASE_WORDS]],
     ['seat activity', TEAM_ACTIVITIES, (value) => ACTIVITY_WORDS[value as keyof typeof ACTIVITY_WORDS]],
@@ -129,14 +128,9 @@ test('every value each contract union allows has a user word with no underscore,
     ['answer attribution', [...new Set([...conversationOptions('native_outcome', 'attribution'),
       ...conversationOptions('direct_answer', 'attribution')])],
     (value) => ATTRIBUTION_WORDS[value as keyof typeof ATTRIBUTION_WORDS]],
-    ['sign-in method', BINDING_METHODS, (value) => METHOD_WORDS[value as keyof typeof METHOD_WORDS]],
     ['local job', JOB_STATES, (value) => JOB_WORDS[value as keyof typeof JOB_WORDS]],
     ['worktree', options(READ_RESULTS.jobs, 'worktrees', 'state'),
       (value) => WORKTREE_WORDS[value as keyof typeof WORKTREE_WORDS]],
-    ['phone access', options(READ_RESULTS.remote_control, 'state'),
-      (value) => REMOTE_WORDS[value as keyof typeof REMOTE_WORDS]],
-    ['update', options(READ_RESULTS.update_status, 'state'),
-      (value) => UPDATE_WORDS[value as keyof typeof UPDATE_WORDS]],
     ['diagnostics', options(READ_RESULTS.diagnostics_preview, 'writeStatus'),
       (value) => DIAGNOSTICS_WORDS[value as keyof typeof DIAGNOSTICS_WORDS]],
     ['deletion scope', options(READ_RESULTS.deletion_preview, 'scopes', 'scope'),

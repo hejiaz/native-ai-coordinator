@@ -1,6 +1,6 @@
 import { FINISHED_GOAL_STATES } from '@native-ai/shared/browser';
 
-import type { Lifecycle, ReadResults, TeamActivity, TeamEvent, TeamMember } from '../../../shared/contracts.ts';
+import type { ReadResults, TeamActivity, TeamEvent, TeamMember } from '../../../shared/contracts.ts';
 import { AT_WORK } from '../../../shared/contracts/team.ts';
 import { allowanceLine, allowanceView } from '../../allowance.ts';
 import { backText } from '../../format.ts';
@@ -10,7 +10,6 @@ import { cardCapacity, stageForm, type StageForm } from './stage-layout.ts';
 type Task = ReadResults['task'];
 type Team = Task['team'];
 type Resource = ReadResults['subscription_resources']['items'][number];
-type Session = ReadResults['task']['sessions'][number];
 
 export interface StageSeat {
   sessionId: string;
@@ -104,13 +103,6 @@ const SEAT_ORDER: Record<TeamActivity, number> = {
   uncertain: 0, failed: 1, disconnected: 1, working: 2, planning: 2, stopping: 2, waiting: 3, idle: 4, done: 4,
   stopped: 4, closed: 5,
 };
-
-/** The lifecycle of a seat's current assignment, from its session's summary, which keeps every assignment. */
-export function seatLifecycle(member: TeamMember | undefined, session: Session | undefined): Lifecycle | undefined {
-  const current = member?.current?.assignmentId;
-  return current === undefined ? undefined
-    : session?.assignments.find(({ assignmentId }) => assignmentId === current)?.lifecycle;
-}
 
 export function baseName(path: string): string {
   return path.split('/').filter(Boolean).at(-1) ?? path;

@@ -116,7 +116,7 @@ test('a created chat whose first turn may have reached the product is closed as 
     observedEffort: null, evidence: 'unknown', workspaceBindingIds: ['workspace'],
     state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
   };
-  await database.putSession('workspace', chat);
+  await database.putSession(chat);
   await reserveRouterTurn(database, routerTurn('router-attempt:first', chat.sessionId, at), chat);
   await beginSendOf(database, 'router-attempt:first', at);
   await database.updateAttempt('router-attempt:first', {
@@ -410,7 +410,7 @@ test('a queued router reaches stale-policy refusal after the owner raises the li
     observedEffort: ROUTER_TARGET.key.effortId, evidence: 'control_observed', workspaceBindingIds: ['workspace'],
     state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
   }));
-  for (const chat of chats) await database.putSession('workspace', chat);
+  for (const chat of chats) await database.putSession(chat);
   // An earlier turn holds the one native turn the run's policy allows, in another pool and chat.
   const earlier = routerTurn('router-attempt:earlier', chats[1]!.sessionId, '2026-09-19T00:00:00.000Z', {
     capacityPoolId: 'another-pool',

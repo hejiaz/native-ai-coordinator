@@ -1,6 +1,6 @@
 {
   "name": "native-ai",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Native AI Coordinator product code: the Electron desktop app, coordinator, policy, routing, endpoint adapters, browser-extension bridge and workspace tools.",
   "license": "Apache-2.0",

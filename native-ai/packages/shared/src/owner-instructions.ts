@@ -7,8 +7,11 @@ export interface OwnerInstruction {
   createdAt?: string;
 }
 
-/** The files the coordinator writes in every task's folder: the instructions, then the planner's plan. */
-export const TASK_MEMORY_FILES = { instructions: 'task.md', plan: 'plan.md' } as const;
+/**
+ * The files the coordinator writes in a task's folder: the instructions, the planner's plan, and the folder list a
+ * planner that does not read the folder is attached.
+ */
+export const TASK_MEMORY_FILES = { instructions: 'task.md', plan: 'plan.md', folderList: 'folder-files.md' } as const;
 
 /** The model profiles every planner turn carries: one file per working folder, in its app folder, shared by its tasks. */
 export const MODEL_PROFILES_PATH = '.native-ai/model-profiles.md';

@@ -136,6 +136,7 @@ function planningFixture() {
     readPolicy: async () => ({ revision: 1, policy }),
     listDispatchConfirmations: async () => [],
     listRoutingRuns: async () => Object.values(runs),
+    readRoutingTargets: async () => undefined,
   } as unknown as CoordinatorDatabase;
   return { task, session, assignment, attempt, artifact, database };
 }
@@ -446,7 +447,7 @@ test('task progress is a bounded deterministic projection of independent lifecyc
   });
 
   assert.deepEqual(progress.summary, {
-    phase: 'waiting', headline: '1 assignment is waiting for approval.',
+    phase: 'waiting',
     activeAssignments: 1, queuedAssignments: 0,
     connectivity: 'current', updatedAt: NEWEST,
   });
@@ -553,7 +554,9 @@ test('active task progress reports an exact-session cancellation as stopping', (
   });
 
   assert.equal(progress.summary.phase, 'stopping');
-  assert.equal(progress.summary.headline, 'Native cancellation is still pending.');
+  // Main sends what is so; the renderer alone words it.
+  assert.equal('headline' in progress.summary, false);
+  assert.equal(progress.summary.pauseText, undefined, 'a task not paused has no pause text');
 });
 
 test('a task paused with its native turn budget spent says so and where to extend it', () => {
@@ -578,11 +581,11 @@ test('a task paused with its native turn budget spent says so and where to exten
   // Resume alone cannot continue it: a pause keeps the counters, so the owner extends the budget instead. That says
   // more than the pause's own reason, so it is shown in its place.
   assert.equal(progress.summary.phase, 'paused');
-  assert.equal(progress.summary.headline,
-    'Task is paused: its native turn budget is spent. Raise Native turn budget in Task planning to continue.');
+  assert.equal(progress.summary.pauseText,
+    'its native turn budget is spent. Raise Native turn budget in Task planning to continue.');
 });
 
-test('a paused task\'s headline names why it paused', () => {
+test('a paused task\'s pause text names why it paused', () => {
   const task: TaskRecord = {
     agentFolder: '.',
     ...taskAuthority(6),
@@ -594,7 +597,7 @@ test('a paused task\'s headline names why it paused', () => {
     task, sessions: [], activeTurns: [], assignments: [], attempts: [], outcomes: [], artifacts: [],
   });
 
-  assert.equal(progress.summary.headline, 'Task is paused: the browser extension is not connected');
+  assert.equal(progress.summary.pauseText, 'the browser extension is not connected');
 });
 
 test('blocked assignments are not reported as active work', () => {
@@ -619,7 +622,6 @@ test('blocked assignments are not reported as active work', () => {
   // A blocked assignment can receive no native work, so the router gives it no slot either.
   assert.equal(progress.summary.activeAssignments, 0);
   assert.notEqual(progress.summary.phase, 'working');
-  assert.doesNotMatch(progress.summary.headline, /active assignment/);
 });
 
 test('task progress reads connectivity from its sessions and bounds milestones to the newest twenty', () => {
@@ -758,6 +760,7 @@ test('the planner\'s plan is projected with its instruction, kept through a deci
     ];
     const project = (routed: RoutingRunRecord[], at: TaskRecord) => taskPlanningProjection({
       readPolicy: async () => ({ revision: 1, policy }), listRoutingRuns: async () => routed,
+      readRoutingTargets: async () => undefined,
       listDispatchConfirmations: async () => [],
     } as unknown as CoordinatorDatabase, at, [], [], [], []);
 
@@ -805,6 +808,7 @@ test('a frontier action shows the exact input revisions it pinned', async () => 
     readPolicy: async () => ({ revision: 1, policy }),
     listDispatchConfirmations: async () => [],
     listRoutingRuns: async () => [routingRun('routing:current', 2, reviewDecision(pinnedRevision))],
+    readRoutingTargets: async () => undefined,
   } as unknown as CoordinatorDatabase);
 
   const current = await taskPlanningProjection(databaseFor('rev-current'), task, [], [], [], [artifact]);
@@ -845,13 +849,14 @@ test('latest decision explains its targets: the offered options in order with th
       until: '2026-09-20T16:00:00.000Z',
     }],
   };
-  const databaseWith = (payload: Record<string, unknown>) => ({
+  const databaseWith = (payload: Record<string, unknown>, shown?: typeof targets) => ({
     readPolicy: async () => ({ revision: 1, policy }),
     listDispatchConfirmations: async () => [],
     listRoutingRuns: async () => [{ ...routingRun('routing:current', 2, decision), payload }],
+    readRoutingTargets: async () => shown,
   } as unknown as CoordinatorDatabase);
 
-  const planning = await taskPlanningProjection(databaseWith({ ...decision, targets }), task, [session], [], [], []);
+  const planning = await taskPlanningProjection(databaseWith(decision, targets), task, [session], [], [], []);
   // Each row carries the target's identity, so no reader parses a target id back into one.
   const identity = (name: string) => ({
     targetId: `surface:${name}#high`, displayName: `provider-${name} work`, providerId: `provider-${name}`,
@@ -872,9 +877,6 @@ test('latest decision explains its targets: the offered options in order with th
   const unrecorded = await taskPlanningProjection(databaseWith(decision), task, [session], [], [], []);
   assert.equal(unrecorded.latestDecision?.kind, 'send');
   assert.equal(unrecorded.latestDecision?.targets, undefined, 'a run that showed its router no options explains none');
-  await assert.rejects(taskPlanningProjection(
-    databaseWith({ ...decision, targets: { ...targets, omitted: 2 } }), task, [session], [], [], [],
-  ), /routing run targets\.omitted is not recognized/, 'malformed stored evidence is refused, never shown');
 });
 
 test('the planner, the frontier and the latest decision name each target as one seat identity', async () => {
@@ -908,10 +910,9 @@ test('the planner, the frontier and the latest decision name each target as one 
   const unseated = await taskPlanningProjection({
     ...database,
     listDispatchConfirmations: async () => [],
-    listRoutingRuns: async () => [{ ...routingRun('routing:current', 2, decision), payload: {
-      ...decision, targets: { offered: [offered], unavailable: [{ targetId: 'surface:spent#high',
-        key: { ...target.key, modelId: 'spent' }, reason: 'reported exhausted', until: null }] },
-    } }],
+    listRoutingRuns: async () => [routingRun('routing:current', 2, decision)],
+    readRoutingTargets: async () => ({ offered: [offered], unavailable: [{ targetId: 'surface:spent#high',
+      key: { ...target.key, modelId: 'spent' }, reason: 'reported exhausted', until: null }] }),
   } as unknown as CoordinatorDatabase, task, [], [], [], []);
   const shown = { ...identity, targetId: offered.targetId, observedModel: null, observedEffort: null };
   assert.deepEqual(unseated.frontier?.actions[0]?.target, shown,

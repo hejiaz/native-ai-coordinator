@@ -101,15 +101,15 @@ function monotonic<T extends string>(current: T, incoming: T, order: readonly T[
   return incomingRank >= currentRank ? incoming : current;
 }
 
-/** A terminal routing payload keeps, as recorded, the running run's trigger events and its router's target evidence. */
+/** A terminal routing payload keeps, as recorded, the running run's trigger events and the hash of its router's targets. */
 export function terminalRoutingPayload(
   storedPayload: string,
   terminalPayload: Record<string, unknown>,
 ): Record<string, unknown> {
-  const { targets, triggerEventIds } = storedObject(storedPayload, 'routing run');
+  const { targetsHash, triggerEventIds } = storedObject(storedPayload, 'routing run');
   return {
     ...terminalPayload,
-    ...(targets === undefined ? {} : { targets }),
+    ...(targetsHash === undefined ? {} : { targetsHash }),
     ...(triggerEventIds === undefined ? {} : { triggerEventIds }),
   };
 }

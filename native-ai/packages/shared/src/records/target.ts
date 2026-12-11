@@ -31,8 +31,6 @@ export const ResolvedTarget = v.pipe(
 );
 export type ResolvedTarget = v.InferOutput<typeof ResolvedTarget>;
 
-export const isResolvedTarget = (value: unknown): value is ResolvedTarget => v.is(ResolvedTarget, value);
-
 export function sameSurfaceKey(left: SurfaceKey, right: SurfaceKey): boolean {
   return left.providerId === right.providerId &&
     left.accountBindingId === right.accountBindingId &&

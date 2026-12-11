@@ -132,6 +132,12 @@ export function input(): RouterInput {
   };
 }
 
+/** The task's folder list, where planning names it for a task created on 2026-09-19. */
+export const FOLDER_LIST = '.native-ai/tasks/2026-09-19-0ebb429f/folder-files.md';
+
+/** A planning input's folder list path, as planning names it for the fixture task. */
+export const FOLDER: Pick<RouterInput, 'folderListFile'> = { folderListFile: FOLDER_LIST };
+
 export function routerRequest(attemptId: string): RouterTurnRequest {
   return {
     agentFolder: '.',

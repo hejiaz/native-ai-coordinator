@@ -1,6 +1,6 @@
 import type { EventRecord, TaskRecord } from '@native-ai/shared';
-import { clearPause, sha256 } from '@native-ai/shared';
-import type { ExecutableAction, TargetEvidence } from '@native-ai/routing';
+import { canonicalJson, clearPause, parse, sha256 } from '@native-ai/shared';
+import { TargetEvidence, type ExecutableAction } from '@native-ai/routing';
 
 import type {
   QueueItemRecord,
@@ -158,9 +158,8 @@ export class RoutingRunRepository extends TaskDispatchRepository {
       };
       validateRecordForWrite('approvals', confirmation);
       this.database.prepare(`
-        INSERT INTO approvals(approval_id, task_id, decision, payload_json, updated_at)
-        VALUES (?, ?, 'pending', ?, ?)
-      `).run(approvalId, task.taskId, JSON.stringify(confirmation), at);
+        INSERT INTO approvals(approval_id, payload_json, updated_at) VALUES (?, ?, ?)
+      `).run(approvalId, JSON.stringify(confirmation), at);
       this.pauseForOwnerSync(current, {
         eventId: approvalId,
         taskId: task.taskId,
@@ -208,9 +207,9 @@ export class RoutingRunRepository extends TaskDispatchRepository {
       };
       validateRecordForWrite('approvals', updated);
       const changed = this.database.prepare(`
-        UPDATE approvals SET decision=?, payload_json=?, updated_at=?
+        UPDATE approvals SET payload_json=?, updated_at=?
         WHERE approval_id=? AND task_id=? AND decision='pending'
-      `).run(updated.decision, JSON.stringify(updated), at, approvalId, taskId);
+      `).run(JSON.stringify(updated), at, approvalId, taskId);
       if (Number(changed.changes) !== 1) throw new RevisionConflictError('dispatch approval changed before decision');
       const decisionEvent: EventRecord = {
         eventId: `dispatch-confirmation-decision:${approvalId}`,
@@ -278,15 +277,34 @@ export class RoutingRunRepository extends TaskDispatchRepository {
     });
   }
 
-  /** Records what the router is about to be shown, so the terminal run can explain its target choice. */
+  /**
+   * Records what the router is about to be shown, so the terminal run can explain its target choice. Runs shown the
+   * same targets share one stored snapshot; the run names it by hash.
+   */
   async recordRoutingTargets(routingRunId: string, targets: TargetEvidence): Promise<void> {
+    const targetsJson = canonicalJson(targets);
+    const targetsHash = sha256(targetsJson);
     return this.write(() => {
       const result = this.database.prepare(`
-        UPDATE routing_runs SET payload_json=json_set(payload_json, '$.targets', json(?))
+        UPDATE routing_runs SET payload_json=json_set(payload_json, '$.targetsHash', ?)
         WHERE routing_run_id=? AND state='running'
-      `).run(JSON.stringify(targets), routingRunId);
+      `).run(targetsHash, routingRunId);
       if (Number(result.changes) !== 1) throw new Error(`routing run is not active: ${routingRunId}`);
+      this.database.prepare(`
+        INSERT OR IGNORE INTO routing_target_snapshots(snapshot_hash, targets_json) VALUES (?, ?)
+      `).run(targetsHash, targetsJson);
     });
+  }
+
+  /** What the router of routing run `routingRunId` was shown, or undefined if it ended before it was shown any. */
+  async readRoutingTargets(routingRunId: string): Promise<TargetEvidence | undefined> {
+    this.assertOpen();
+    const row = this.database.prepare(`
+      SELECT s.targets_json FROM routing_runs r
+      JOIN routing_target_snapshots s ON s.snapshot_hash=json_extract(r.payload_json, '$.targetsHash')
+      WHERE r.routing_run_id=?
+    `).get(routingRunId) as { targets_json: string } | undefined;
+    return row ? parse(TargetEvidence, parseStoredJson(row.targets_json), 'routing run targets') : undefined;
   }
 
   async finishRouting(

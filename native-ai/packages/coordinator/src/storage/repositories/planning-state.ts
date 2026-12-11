@@ -67,17 +67,9 @@ export class PlanningStateRepository extends QueueRepository {
       throw new RevisionConflictError('subscription resource identity changed for the same quota scope and pool');
     }
     this.database.prepare(`
-        INSERT INTO subscription_resources(
-          resource_id, provider_id, account_binding_id, quota_scope_id, quota_pool_id, revision, state,
-          payload_json, observed_at, expires_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(resource_id) DO UPDATE SET account_binding_id=excluded.account_binding_id,
-          revision=excluded.revision, state=excluded.state,
-          payload_json=excluded.payload_json, observed_at=excluded.observed_at, expires_at=excluded.expires_at
-    `).run(
-      record.resourceId, record.providerId, record.accountBindingId, record.quotaScopeId, record.quotaPoolId,
-      record.revision, record.state, JSON.stringify(record), record.observedAt, record.expiresAt ?? null,
-    );
+        INSERT INTO subscription_resources(resource_id, payload_json) VALUES (?, ?)
+        ON CONFLICT(resource_id) DO UPDATE SET payload_json=excluded.payload_json
+    `).run(record.resourceId, JSON.stringify(record));
     this.database.prepare(
       "UPDATE state_revisions SET revision=revision+1 WHERE name='subscription_resources'",
     ).run();

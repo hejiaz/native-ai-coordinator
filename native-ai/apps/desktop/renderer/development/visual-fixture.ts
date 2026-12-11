@@ -324,7 +324,6 @@ function taskFixture(fixture: string): ReadResults['task'] {
       nativeTurnBudget: { remaining: 8, limit: 12 },
       summary: {
         phase: fixture === 'recovery' ? 'paused' : 'working',
-        headline: headline(fixture),
         activeAssignments: review ? 1 : variant === 'team' ? 3 : 1, queuedAssignments: review ? 0 : 1,
         connectivity: fixture === 'recovery' ? 'disconnected' : 'current',
         updatedAt: '2026-09-20T12:00:00.000Z',
@@ -383,14 +382,6 @@ function taskFixture(fixture: string): ReadResults['task'] {
     },
     sessions: visualSessions(fixture),
   };
-}
-
-function headline(fixture: string): string {
-  const variant = teamVariant(fixture);
-  return variant === 'recovery' ? 'One delivery is uncertain and will not be retried automatically.'
-    : variant === 'review' ? 'Codex is reviewing the exact current brief revision with the audience evidence.'
-    : variant === 'team' ? 'Codex is reviewing a superseded brief revision.'
-    : 'Gemini Deep Research is checking the brief; positioning waits for a free seat.';
 }
 
 function visualAction(

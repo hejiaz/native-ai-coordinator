@@ -35,12 +35,6 @@ export interface CoordinatorDatabaseOptions {
   targets?: () => readonly DerivedTarget[];
 }
 
-export type DesktopCommandStart =
-  | { status: 'started' }
-  | { status: 'pending' }
-  | { status: 'completed'; result: unknown }
-  | { status: 'failed'; detail: string };
-
 /**
  * An exact-session input. An Ask or queued input becomes its own native turn (a SessionInputTurnRecord with the input's
  * id) once its session is free; the stored row then only says that it started, and from then on its state and every

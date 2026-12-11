@@ -150,27 +150,15 @@ test('control revisions and the renderer change cursor advance with durable writ
   assert.equal(secondPage.hasMore, false);
 });
 
-test('desktop mutation receipts deduplicate retries and reject request-id payload drift', async (t) => {
-  const userDataDir = await mkdtemp(join(tmpdir(), 'native-ai-command-receipts-'));
+test('the database keeps no command receipts: each command is checked once against the fact it changes', async (t) => {
+  const userDataDir = await mkdtemp(join(tmpdir(), 'native-ai-no-command-receipts-'));
   t.after(() => rm(userDataDir, { recursive: true, force: true }));
-  const database = await CoordinatorDatabase.open({ userDataDir });
-  t.after(() => database.close());
-  const at = '2026-09-19T00:00:00.000Z';
-
-  assert.deepEqual(await database.beginDesktopCommand('request:one', 'add_instruction', 'digest:a', at), {
-    status: 'started',
-  });
-  assert.deepEqual(await database.beginDesktopCommand('request:one', 'add_instruction', 'digest:a', at), {
-    status: 'pending',
-  });
-  await assert.rejects(
-    () => database.beginDesktopCommand('request:one', 'add_instruction', 'digest:b', at),
-    RevisionConflictError,
-  );
-  await database.finishDesktopCommand('request:one', { acceptedRevision: 2 }, at);
-  assert.deepEqual(await database.beginDesktopCommand('request:one', 'add_instruction', 'digest:a', at), {
-    status: 'completed', result: { acceptedRevision: 2 },
-  });
+  (await CoordinatorDatabase.open({ userDataDir })).close();
+  const raw = new DatabaseSync(join(userDataDir, 'coordinator.sqlite'), { readOnly: true });
+  t.after(() => raw.close());
+  const tables = raw.prepare(`SELECT name FROM sqlite_master WHERE type='table'`).all().map(({ name }) => name);
+  assert.equal(tables.includes('desktop_command_receipts'), false);
+  assert.equal('beginDesktopCommand' in CoordinatorDatabase.prototype, false);
 });
 test('job templates persist privileged launch authority with optimistic revisions', async (t) => {
   const userDataDir = await mkdtemp(join(tmpdir(), 'native-ai-job-templates-'));
@@ -697,7 +685,7 @@ test('native-session open intent and assignment binding commit atomically', asyn
     state: 'disconnected', controllerInstanceId: 'controller', updatedAt: at,
   };
   await assert.rejects(
-    () => database.beginSessionOpen('open', 'workspace', session, { ...assignment, sessionId: session.sessionId }),
+    () => database.beginSessionOpen('open', session, { ...assignment, sessionId: session.sessionId }),
     /open_session queue item is ready, not leased/,
   );
   assert.equal(await database.readSession(session.sessionId), null);
@@ -705,15 +693,14 @@ test('native-session open intent and assignment binding commit atomically', asyn
   assert.equal((await database.claimNextQueue('test', at, '2026-09-19T00:00:10.000Z'))?.queueItemId, 'open');
 
   await assert.rejects(
-    () => database.beginSessionOpen(
-      'open', 'workspace', session, { ...assignment, sessionId: session.sessionId, objective: 'changed' },
+    () => database.beginSessionOpen('open', session, { ...assignment, sessionId: session.sessionId, objective: 'changed' },
     ),
     /immutable identity changed/,
   );
   assert.equal(await database.readSession(session.sessionId), null, 'failed assignment binding must roll back session insert');
   assert.equal((await database.readAssignment(assignment.assignmentId))?.sessionId, null);
 
-  await database.beginSessionOpen('open', 'workspace', session, { ...assignment, sessionId: session.sessionId });
+  await database.beginSessionOpen('open', session, { ...assignment, sessionId: session.sessionId });
   assert.equal((await database.readSession(session.sessionId))?.state, 'disconnected');
   assert.equal((await database.readAssignment(assignment.assignmentId))?.sessionId, session.sessionId);
 });
@@ -768,7 +755,7 @@ test('a first session waits while its working copy is being merged, and begins o
       state: 'disconnected', controllerInstanceId: 'controller', updatedAt: at,
     };
     assert.equal((await database.claimNextQueue('test', at, '2026-09-19T00:00:10.000Z'))?.queueItemId, 'open');
-    const begin = () => database.beginSessionOpen('open', 'workspace', session, { ...assignment, sessionId: 'session' });
+    const begin = () => database.beginSessionOpen('open', session, { ...assignment, sessionId: 'session' });
 
     await database.putWorktree({ ...copy, state: 'integrating' });
     await assert.rejects(begin, (error: unknown) =>
@@ -972,10 +959,10 @@ test('a stored model notes revision this build cannot read refuses the database 
   assert.deepEqual(await readFile(path), before);
 });
 
-test('a persisted payload cannot diverge from normalized path authority at the repository boundary', async (t) => {
+test('a database refused for a stored record does not keep the same-host lock', async (t) => {
   const userDataDir = await mkdtemp(join(tmpdir(), 'native-ai-corrupt-payload-'));
   t.after(() => rm(userDataDir, { recursive: true, force: true }));
-  let database = await CoordinatorDatabase.open({ userDataDir });
+  const database = await CoordinatorDatabase.open({ userDataDir });
   await database.putWorkspace({
     workspaceId: 'workspace:one', rootPath: '/tmp/workspace-one', additionalRootPaths: [],
     displayName: 'Workspace', accountParticipation: [],
@@ -983,20 +970,56 @@ test('a persisted payload cannot diverge from normalized path authority at the r
   const databasePath = database.databasePath;
   database.close();
   const raw = new DatabaseSync(databasePath);
-  raw.prepare('UPDATE workspaces SET payload_json=? WHERE workspace_id=?')
-    .run(JSON.stringify({
-      workspaceId: 'workspace:one', rootPath: '/tmp/widened-authority', additionalRootPaths: [],
-      displayName: 'Workspace', accountParticipation: [],
-    }), 'workspace:one');
+  raw.prepare(`UPDATE workspaces SET payload_json=json_set(payload_json, '$.displayName', 7)`).run();
   raw.close();
 
+  await assert.rejects(() => CoordinatorDatabase.open({ userDataDir }), /workspace\.displayName/);
   await assert.rejects(
     () => CoordinatorDatabase.open({ userDataDir }),
-    /persisted workspaces payload.*normalized row/,
+    /workspace\.displayName/,
+    'a refused record must not leave the same-host lock held',
   );
-  await assert.rejects(
-    () => CoordinatorDatabase.open({ userDataDir }),
-    /persisted workspaces payload.*normalized row/,
-    'corrupt-state validation must not leak the same-host lock',
+});
+
+test('a failed session open is requeued only from a payload the stored-record reader accepts', async (t) => {
+  const userDataDir = await mkdtemp(join(tmpdir(), 'native-ai-open-recovery-'));
+  t.after(() => rm(userDataDir, { recursive: true, force: true }));
+  const database = await CoordinatorDatabase.open({ userDataDir });
+  t.after(() => database.close());
+  const at = '2026-09-19T00:00:00.000Z';
+  await database.putWorkspace({
+    workspaceId: 'workspace', rootPath: '/tmp/workspace', additionalRootPaths: [], displayName: 'Workspace',
+    accountParticipation: [],
+  }, at);
+  const target: ResolvedTarget = {
+    targetId: 'surface#effort', surfaceId: 'surface',
+    key: { providerId: 'provider', accountBindingId: 'account', nativeModeId: 'mode', modelId: 'model', effortId: 'effort' },
+  };
+  await database.createTask(
+    {
+      ...taskAuthority(1),
+      taskId: 'task', workspaceId: 'workspace', goal: 'open', instructionRevision: 1,
+      policyRevision: 0, state: 'active', remainingTurnBudget: 1, createdAt: at, updatedAt: at,
+    },
+    { instructionId: 'instruction', taskId: 'task', revision: 1, text: 'open', createdAt: at },
+    { eventId: 'event', taskId: 'task', source: 'user', correlationId: 'event', type: 'instruction', payload: {}, receivedAt: at },
+    {
+      queueItemId: 'open', taskId: 'task', kind: 'open_session', urgency: 1, availableAt: at,
+      leaseOwner: null, leaseExpiresAt: null, state: 'ready', payload: {
+        purpose: 'worker', assignmentId: 'assignment', target, inputArtifactIds: [], inputArtifactRevisions: {},
+      }, createdAt: at, updatedAt: at,
+    },
   );
+  await database.putAssignment({
+    ...assignmentAuthority('open-recovery'),
+    assignmentId: 'assignment', taskId: 'task', sessionId: null, objective: 'open',
+    deliveryFingerprint: 'fingerprint', instructionRevision: 1,
+    state: 'queued', createdAt: at, updatedAt: at,
+  });
+  const raw = new DatabaseSync(join(userDataDir, 'coordinator.sqlite'));
+  raw.prepare(`UPDATE queue_items SET state='failed', payload_json=? WHERE queue_item_id='open'`)
+    .run('{"purpose":"worker","purpose":"router","assignmentId":"assignment"}');
+  raw.close();
+
+  await assert.rejects(database.recover('2026-09-19T00:00:05.000Z', 'new-owner'), /duplicate object key "purpose"/);
 });

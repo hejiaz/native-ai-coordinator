@@ -22,7 +22,7 @@ const SESSION: NativeSessionRecord = {
 /** Routing run `route`'s router turn, reserved in a ready chat with its send leased and not begun. */
 async function preparedRouterTurn(t: TestContext) {
   const { database } = await setup(t);
-  await database.putSession('workspace', SESSION);
+  await database.putSession(SESSION);
   await reserveRouterTurn(database, routerTurn('router-attempt', SESSION.sessionId, AT), SESSION);
   const queueItemId = await leaseSend(database, 'router-attempt');
   return { database, send: () => database.beginAttemptSend('router-attempt', queueItemId, SEND_AT) };

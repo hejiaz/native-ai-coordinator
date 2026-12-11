@@ -147,7 +147,7 @@ test('the desktop\'s Check all and the phone check each account the read names, 
   }
 });
 
-test('the team stage and the phone roster show blocked work as neither working nor waiting, and the headline names '
+test('the team stage and the phone roster show blocked work as neither working nor waiting, and the state line names '
   + 'why the task paused', async () => {
   const session: NativeSessionRecord = {
     sessionId: 'session:cowork', controlRevision: 1, purpose: 'worker', requested: COWORK, nativeLocator: 'thread:1',

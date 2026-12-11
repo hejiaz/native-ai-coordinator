@@ -338,10 +338,7 @@ test('an approval names the planner whose decision it confirms, beside the targe
     // The routing run's router turn went to the planner's chat; a run whose turn is not recorded names no one.
     readRouterTurn: async (routingRunId: string) => routingRunId === 'routing:create'
       ? { routingRunId, sessionId: planner.sessionId } : null,
-    readRoutingRun: async (routingRunId: string) => ({
-      routingRunId, taskId: 'task:one', state: 'completed', inputRevision: 1, policyRevision: 1,
-      payload: { targets: { offered: [shown], unavailable: [] } }, createdAt: NOW, updatedAt: NOW,
-    }),
+    readRoutingTargets: async () => ({ offered: [shown], unavailable: [] }),
   } as unknown as CoordinatorDatabase;
 
   const { items } = await executeDesktopRead(

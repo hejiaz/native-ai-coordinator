@@ -65,7 +65,6 @@ export function taskProgressProjection(input: {
   const { attention, members } = input;
   const count = (kind: TaskSummary['attention'][number]['kind']) =>
     attention.find((need) => need.kind === kind)?.count ?? 0;
-  const pendingApprovals = count('approval');
   const uncertain = count('outcome_unknown');
   const queuedSessionInputs = sessionInputs.some(({ state }) => state === 'queued');
   const disconnected = sessions.some(({ state }) => state === 'disconnected');
@@ -86,8 +85,7 @@ export function taskProgressProjection(input: {
     queued: queuedAssignments > 0 || queuedSessionInputs,
     replyReady: outcomes.some(({ instructionRevision }) => instructionRevision === task.instructionRevision),
   });
-  const headline = progressHeadline(phase, pendingApprovals, uncertain, activeAssignments, waitingForTurn,
-    outOfUsageUntil, task, input.events ?? []);
+  const paused = pauseText(task, input.events ?? []);
   const milestones = progressMilestones({ task, sessions, assignments, attempts, artifacts });
   const updatedAt = newestTimestamp([
     task.updatedAt,
@@ -105,7 +103,7 @@ export function taskProgressProjection(input: {
     },
     summary: {
       phase,
-      headline,
+      ...(paused ? { pauseText: paused } : {}),
       ...(phase === 'waiting' && outOfUsageUntil ? { outOfUsageUntil } : {}),
       activeAssignments,
       queuedAssignments,
@@ -174,47 +172,22 @@ function progressPhase(input: {
   return input.replyReady ? 'reply_ready' : 'queued';
 }
 
-function progressHeadline(
-  phase: ProgressPhase,
-  pendingApprovals: number,
-  uncertain: number,
-  activeAssignments: number,
-  waitingForTurn: number,
-  outOfUsageUntil: string | undefined,
-  { remainingTurnBudget, pauseReason }: TaskRecord,
-  events: readonly EventRecord[],
-): string {
-  if (pendingApprovals > 0) {
-    return `${pendingApprovals} assignment${pendingApprovals === 1 ? '' : 's'} ` +
-      `${pendingApprovals === 1 ? 'is' : 'are'} waiting for approval.`;
-  }
-  if (uncertain > 0) {
-    return `${uncertain} delivery ${uncertain === 1 ? 'is' : 'are'} uncertain and will not be retried automatically.`;
-  }
-  if (phase === 'stopping') return 'Native cancellation is still pending.';
+/** Why a paused task paused, in the owner's words; nothing while it is not paused. */
+function pauseText({ state, remainingTurnBudget, pauseReason }: TaskRecord, events: readonly EventRecord[]):
+  string | undefined {
+  if (state !== 'paused') return undefined;
   // A pause keeps the turn counters, so Resume alone would pause again at once.
-  if (phase === 'paused' && remainingTurnBudget <= 0) {
-    return 'Task is paused: its native turn budget is spent. Raise Native turn budget in Task planning to continue.';
+  if (remainingTurnBudget <= 0) {
+    return 'its native turn budget is spent. Raise Native turn budget in Task planning to continue.';
   }
-  if (phase === 'paused') {
-    // A later event must not replace the reason this pause retained on the task.
-    const event = events.findLast(({ payload }) => isRecord(payload) && payload.detail === pauseReason);
-    if (event?.type === 'operation_failed' && isRecord(event.payload)) {
-      return event.payload.operation === 'open_session'
-        ? 'Task is paused: the selected product could not open a chat.'
-        : 'Task is paused: the requested action could not finish.';
-    }
-    return `Task is paused: ${pauseReason}`;
+  // A later event must not replace the reason this pause retained on the task.
+  const event = events.findLast(({ payload }) => isRecord(payload) && payload.detail === pauseReason);
+  if (event?.type === 'operation_failed' && isRecord(event.payload)) {
+    return event.payload.operation === 'open_session'
+      ? 'the selected product could not open a chat.'
+      : 'the requested action could not finish.';
   }
-  if (phase === 'waiting' && waitingForTurn > 0) {
-    return `${waitingForTurn} step${waitingForTurn === 1 ? ' is' : 's are'} waiting for a free native turn.`;
-  }
-  if (phase === 'waiting' && outOfUsageUntil) return `The planner is out of usage until ${outOfUsageUntil}.`;
-  if (activeAssignments > 0) {
-    return `${activeAssignments} active assignment${activeAssignments === 1 ? '' : 's'}.`;
-  }
-  if (phase === 'completed') return 'Task completion is recorded.';
-  return 'Waiting for the next durable change.';
+  return pauseReason;
 }
 
 function progressMilestones(input: {

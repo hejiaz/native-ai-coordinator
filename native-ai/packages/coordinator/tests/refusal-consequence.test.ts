@@ -422,7 +422,7 @@ function disableWorkerOnResult(database: CoordinatorDatabase): () => boolean {
 /** How each run that released `taskId`'s deferred steps finished: its state, and the record it finished with. */
 async function releases(database: CoordinatorDatabase, taskId: string) {
   return (await database.listRoutingRuns(taskId)).filter(({ payload }) => 'released' in payload)
-    .map(({ state, payload: { targets: _targets, triggerEventIds: _triggers, ...record } }) => ({ state, record }));
+    .map(({ state, payload: { targetsHash: _targets, triggerEventIds: _triggers, ...record } }) => ({ state, record }));
 }
 
 test('a deferred step released after a policy save that disables its option is named not sent, not refused as the '

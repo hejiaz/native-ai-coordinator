@@ -8,15 +8,14 @@ import {
   type QueueRow,
   validTimestamp,
 } from '../repository-helpers.ts';
+import { storedObject } from '../validation/persisted-records.ts';
 import { LocalExecutionRepository } from './local-execution.ts';
 import type { PauseEvent } from './task-state.ts';
 
 /**
- * Whether a ready queue item may be claimed now: the claim and the drain's wake time read this one rule. A task's
- * route, open or send waits while its task is not active, except a route that wakes a running routing run and the send
- * of an Ask, which may be put to a paused or finished task's session and checks its own authority. Nothing waits on
- * another task's recovery: recovery's reads come first by their urgency, and a task's own router is not asked while
- * work it sent is under way (the routing run waits on it), so a recovered turn holds back only its own task.
+ * Whether a ready item may be claimed now (the claim and the drain's wake time both read it). A route, open or send
+ * waits while its task is not active, except a route that wakes a running run and an Ask's send, which checks its own
+ * authority.
  */
 const CLAIMABLE_QUEUE_ITEM = `(
   task_id IS NULL OR kind NOT IN ('route','open_session','send') OR
@@ -28,11 +27,8 @@ const CLAIMABLE_QUEUE_ITEM = `(
 
 export class QueueRepository extends LocalExecutionRepository {
   /**
-   * Persist the actions a routing run sends, one route intent each, with what the run records beside them (the
-   * planner's decision, or the deferred steps it released), in one transaction. A planner's decision passes
-   * `shownEventIds`, the pending events its planner was shown: it commits only while they are still the task's pending
-   * events, and marks them handled. A release asks no planner and reads no event, so it passes none and marks none:
-   * its events wait for the planner's next brief.
+   * Persists a routing run's route intents and its record in one transaction. A planner decision commits only while the
+   * events it was shown (`shownEventIds`) are still pending, and marks them handled; a release passes none.
    */
   async commitPlanningFrontier(
     routingRunId: string,
@@ -135,11 +131,8 @@ export class QueueRepository extends LocalExecutionRepository {
   }
 
   /**
-   * Pauses the task `event` names for the owner, when it is active, and records `event`, whose payload says why in
-   * `detail`, in one commit (pauseForOwnerSync).
-   * `failed` names the leased queue item that paused it, which fails in the same commit; an open_session item also
-   * settles what it opened for, and pauses its task only while it is still on what the open was planned under, where
-   * a worker step whose chat may still open waits for Resume (settleOpenSync).
+   * Pauses an active task for the owner and records `event` in one commit; `failed`, the leased item that paused it,
+   * fails in the same commit (an open also settles what it opened for: settleOpenSync).
    */
   async pauseForOwner(
     event: PauseEvent,
@@ -165,14 +158,22 @@ export class QueueRepository extends LocalExecutionRepository {
   /** The one recovery (recoverSync) of every task, at start and after an interruption. */
   async recover(now: string, instanceId: string): Promise<void> {
     validTimestamp(now, 'queue recovery now');
-    return this.write(() => { this.recoverSync(now, instanceId, null); });
+    return this.write(() => {
+      // A finished row marks work that already ran, which a later insert of the same id must not repeat. Once its task
+      // is finished and holds no turn, or once it was a surface release (counted only while one waits), it marks nothing.
+      this.database.prepare(`
+        DELETE FROM queue_items WHERE state IN ('done', 'failed') AND (kind='release_surface' OR task_id IN (
+          SELECT task_id FROM tasks WHERE state IN ('completed', 'stopped')
+            AND NOT EXISTS (SELECT 1 FROM attempts WHERE attempts.task_id=tasks.task_id AND ${HOLDS_TURN_LEASE})
+        ))
+      `).run();
+      this.recoverSync(now, instanceId, null);
+    });
   }
 
   /**
-   * Resumes a paused task, decided on the task as this write reads it, under `policyRevision`. A pending dispatch
-   * confirmation keeps it paused: the owner approves or denies it. The task resumes together with its recovery, so a
-   * crash cannot leave it active with nothing queued; with nothing to recover, the fallback route is queued unless a
-   * route, or an open a pause left waiting (releaseUnsentTurnsSync), is already pending.
+   * Resumes a paused task under `policyRevision`, together with its recovery, so a crash cannot leave it active with
+   * nothing queued. A pending dispatch confirmation keeps it paused.
    */
   async resumeTask(
     taskId: string, policyRevision: number, at: string, instanceId: string, fallbackRoute: QueueItemRecord,
@@ -201,15 +202,9 @@ export class QueueRepository extends LocalExecutionRepository {
   }
 
   /**
-   * The one recovery, at start for every task (`taskId` null) and for a task that resumes. A queue item leased by an
-   * instance other than `instanceId` was left by one that is gone, and is released. Every turn that has not reached its
-   * final state is observed again and never resent: its queued read is brought forward, or a reconcile is queued, at
-   * the urgency that runs it before new work, and so is a worker turn that ended owing its step's outcome; one that
-   * made nothing owes none, its successor being its step's turn (passUnsentTurn). A routing run whose router turn
-   * settled is woken; one waiting for its router chat to open keeps waiting on that open; one that stopped before it
-   * asked for its turn fails, and its task routes afresh. A step of an active task whose open failed pausing the task,
-   * and that still waits (settleOpenSync), has that open queued again, keeping when it was first queued. Returns how
-   * many items it queued or brought forward.
+   * The one recovery, at start (`taskId` null) or for a resuming task. Items leased by a gone instance are released;
+   * unfinished turns are read again, never resent; routing runs are woken, kept waiting on their open, or failed; and
+   * an open a pause left waiting is queued again. Returns how many items it queued or brought forward.
    */
   private recoverSync(now: string, instanceId: string, taskId: string | null): number {
     const queue = (queueItemId: string, itemTaskId: string, kind: QueueKind, payload: Record<string, unknown>) => {
@@ -280,7 +275,7 @@ export class QueueRepository extends LocalExecutionRepository {
     `).all(taskId) as Array<{ queue_item_id: string; task_id: string; payload_json: string }>;
     for (const { queue_item_id: queueItemId, task_id: openTaskId, payload_json: payload } of opens) {
       recovered++;
-      queue(queueItemId, openTaskId, 'open_session', JSON.parse(payload) as Record<string, unknown>);
+      queue(queueItemId, openTaskId, 'open_session', storedObject(payload, 'queue item'));
     }
     return recovered;
   }

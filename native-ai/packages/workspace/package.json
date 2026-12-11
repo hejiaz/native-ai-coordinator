@@ -1,6 +1,6 @@
 {
   "name": "@native-ai/workspace",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Local-folder <-> endpoint management. The generic two-tier workspace transport (live/bridge vs snapshot/transfer), provenance stamping, publication guards, and the authorized workspace/tool bridge. Provider-neutral: adapters declare which tier they support; this module owns byte movement.",
   "type": "module",

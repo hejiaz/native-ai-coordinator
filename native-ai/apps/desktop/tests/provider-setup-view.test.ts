@@ -17,7 +17,6 @@ import {
   BROWSER_CONNECTION_INSTRUCTIONS,
   DETECTION_INSTRUCTIONS,
   detectedAccountRows,
-  TERMS_DISCLOSURE_INTRO,
   connectionCardModel,
   termsDisclosureGroups,
 } from '../renderer/provider-setup-model.ts';
@@ -227,8 +226,6 @@ test('terms disclosure omits postures with no routes and the intro never gates a
   ]);
 
   assert.deepEqual(groups.map((group) => group.label), ['ambiguous']);
-  assert.match(TERMS_DISCLOSURE_INTRO, /personal, noncommercial/i);
-  assert.match(TERMS_DISCLOSURE_INTRO, /never gates a run/i);
 });
 
 function connectionState(): DesktopAppState {

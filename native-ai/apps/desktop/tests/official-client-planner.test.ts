@@ -161,7 +161,7 @@ for (const kind of ['claude', 'codex'] as const) {
     // The mode its turns ran with, which its shown resume command names.
     assert.equal(planner.permissionMode, kind === 'claude' ? 'auto' : undefined);
     // A worker session of the same client on the same account, which no planner turn may continue.
-    await database().putSession('workspace', {
+    await database().putSession({
       sessionId: 'worker-session', controlRevision: 1, purpose: 'worker', requested: target,
       nativeLocator: `${kind}-worker-session`, observedModel: null, observedEffort: null,
       evidence: 'control_observed', workspaceBindingIds: ['workspace'], state: 'ready', controllerInstanceId: null,

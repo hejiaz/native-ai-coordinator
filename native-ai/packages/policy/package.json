@@ -1,6 +1,6 @@
 {
   "name": "@native-ai/policy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "App-owned capability catalog and user-owned nested policy, plus the deterministic eligibility intersection that feeds the router. Two separate inputs — neither manufactures the other — with three-valued operation support and fail-closed resolution. No provider branches, no inference.",
   "type": "module",

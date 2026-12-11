@@ -5,7 +5,7 @@
 // fields that `parsePlannerDecision` reads.
 
 import {
-  AGENT_FOLDER_ROOT, boundedText, datedInstructionLines, exactly, map, MAX_LISTED_WORKSPACE_FILES, MODEL_PROFILES_PATH, record,
+  AGENT_FOLDER_ROOT, boundedText, datedInstructionLines, exactly, map, MODEL_PROFILES_PATH, record,
   resetCountdown, returnedAnswer, sha256, sharedLength, v, type ArtifactRef, type ModelNotes, type ReadyFileArtifactRef,
   type ResolvedTarget,
 } from '@native-ai/shared';
@@ -254,15 +254,22 @@ function briefSections(input: RouterInput, notes: ModelNotes, carried: CarriedFi
       items: [{ key: 'turns', line: `${turns ?? 'unknown'}, your own turns included` }],
     },
     {
-      // Every file the folder inventory lists, whether or not a turn recorded it, by its path. A new revision of a file
-      // the turn attaches, attached again, shows the section again.
+      // Where the folder's top is named: the task's folder list, which a chat is attached; a planner that reads the
+      // folder opens it there. A new revision of the list, attached again, shows the section again.
       id: 'files', title: "FILES (the user's, in the folder)",
-      items: boundedItems(input.workspaceFiles ?? [], MAX_LISTED_WORKSPACE_FILES, 'folder files', (path) => {
-        const attached = carried.attached ? carried.files.find(({ relativePath }) => relativePath === path) : undefined;
-        return { key: path, line: `- ${path}`, ...attached ? { shown: `attached ${attached.revisionHash}` } : {} };
-      }, 512),
+      items: input.folderListFile === undefined ? [] : [folderFilesItem(input.folderListFile, carried)],
     },
   ];
+}
+
+/** FILES' one line: where the folder's top is named, and that any file in the folder is named by its path. */
+function folderFilesItem(listFile: string, carried: CarriedFiles): Item {
+  const handed = 'a step is handed any file in the folder by naming its path in its inputs';
+  const list = carried.attached ? carried.files.find(({ relativePath }) => relativePath === listFile) : undefined;
+  const line = !carried.attached ? `- In the folder you read; ${handed}`
+    : list ? `- The folder's top is named in ${listFile} (attached); ${handed}`
+      : `- The folder's top is named in ${listFile}, which did not fit this turn; ${handed}`;
+  return { key: 'folder', line, ...list ? { shown: `${line}\nattached ${listFile} ${list.revisionHash}` } : {} };
 }
 
 /** The user's instructions, as every turn that carries them states them, and then the task's constraints. */
@@ -357,19 +364,31 @@ function listed(names: readonly string[]): string {
 }
 
 /**
- * The ready files no other section names: neither a file of the folder inventory, nor a file of a result RESULTS lists,
+ * The ready files no other section names: neither the user's own file in the folder (one no step or other source
+ * produced, and the task does not require), which FILES says is named by its path, nor a file of a result RESULTS lists,
  * nor the task's instructions file, which TASK names.
  * The artifact schema gives every ready row its revision.
  */
 function otherFiles(input: RouterInput): RouterInput['artifacts'] {
   const results = new Set(prioritizeOutcomes(input.outcomeContext).slice(0, MAX_OUTCOMES)
     .flatMap(({ artifactIds, replyArtifactId }) => [...artifactIds, ...replyArtifactId ? [replyArtifactId] : []]));
-  const folder = new Set(input.workspaceFiles ?? []);
   const required = new Set(input.taskConstraints?.requiredArtifactIds ?? []);
   return prioritize(input.artifacts, ({ artifactId }) => Number(required.has(artifactId))).filter((artifact) =>
     artifact.readiness === 'ready' && !results.has(artifact.artifactId) && !isProfilesPath(artifact.relativePath) &&
-    artifact.relativePath !== input.instructionsFile &&
-    !(artifact.workspaceId === input.workspaceId && folder.has(artifact.relativePath)));
+    artifact.relativePath !== input.instructionsFile && artifact.relativePath !== input.folderListFile &&
+    !isUsersOwnFile(input, artifact));
+}
+
+/**
+ * Whether `artifact` is the user's own file in the task's folder: one in its workspace that the user supplied, that no
+ * step or other source produced, and that the task does not require at its recorded identity. A step is handed such a
+ * file at the bytes it holds when named; any other file at its recorded revision.
+ */
+export function isUsersOwnFile(
+  input: Pick<RouterInput, 'workspaceId' | 'taskConstraints'>, artifact: RouterInput['artifacts'][number],
+): boolean {
+  return artifact.workspaceId === input.workspaceId && artifact.provenance === 'user_supplied' &&
+    artifact.producerAttemptId === undefined && !input.taskConstraints?.requiredArtifactIds?.includes(artifact.artifactId);
 }
 
 /** Whether a path is the folder's model profiles, which the OPTIONS title names and no other section lists. */
@@ -419,7 +438,7 @@ const HEURISTICS = [
   'WRITING A STEP',
   "A new session sees only your step and the files in its inputs, never this chat or the user's instructions. Continued sessions keep their history; parallel steps see no sibling work.",
   "Each step is typed as is into the chosen product's own chat, on the chosen model (with no model listed, the product's own choice). Write the request itself, never how to reach, open or set up the product.",
-  'Make it self-contained, as short labelled lines: goal, scope, interfaces, acceptance criteria, output form/path. Never retell an input or say where the reply goes; the harness sends both.',
+  'Make it self-contained, as short labelled lines: goal, scope, interfaces, acceptance criteria, output form, and a path only for a mode that works in the folder. Never retell an input or say where the reply goes; the harness sends both.',
   'For copy or interaction advice, give the audience, user goal and current interface, and have promises checked against actual behavior.',
 ];
 
@@ -431,7 +450,7 @@ function delivery(input: Pick<RouterInput, 'agentFolder'>): string[] {
   const folder = !input.agentFolder || input.agentFolder === AGENT_FOLDER_ROOT ? "the folder's top" : `${input.agentFolder}/`;
   return [
     'DELIVERY',
-    "Before finish, judge from the steps' replies, not your own reading, whether the requested deliverable is ready; a doubt a step can settle is a next step. If results are only parts of one deliverable, send a native worker to integrate them with all relevant inputs and the required output form/path, unless a result already meets the goal or the user asks for separate outputs. Finish once the deliverable is ready; report as limitations every doubt no step settled.",
+    "Before finish, judge from the steps' replies, not your own reading, whether the requested deliverable is ready; a doubt a step can settle is a next step. If results are only parts of one deliverable, send a native worker to integrate them with all relevant inputs and the required output form (its path as save_as, or in its text for a mode that works in the folder), unless a result already meets the goal or the user asks for separate outputs. Finish once the deliverable is ready; report as limitations every doubt no step settled.",
     `Deliverables go in the task's working folder, ${folder}, as ordinary files; paths are from the workspace root. Only a mode that works in the folder writes a deliverable (named path, no save_as); other replies reach it by save_as or a finish naming them.`,
   ];
 }
@@ -448,7 +467,7 @@ const FORMAT = [
   '- plan (optional): done, under way and next, as Markdown',
   `The harness checks each decision; refusals do not run, and your next brief says why. It waits for running steps before asking again, tells you of a blocked step at once, and asks the user after ${MAX_SENDS_WITHOUT_REPLY} sends to one option on this instruction without a successful reply.`,
   'Examples:',
-  '{"kind": "send", "steps": [{"to": "<option>", "instruction": "Part A"}, {"to": "<option>", "instruction": "Part B"}, {"to": "<option>", "instruction": "Integrate A and B into final report", "inputs": ["#1", "#2"]}]}',
+  '{"kind": "send", "steps": [{"to": "<option>", "instruction": "Part A"}, {"to": "<option>", "instruction": "Part B"}, {"to": "<option>", "instruction": "Integrate A and B into final report", "inputs": ["#1", "#2"], "save_as": "<path>"}]}',
   '{"kind": "ask", "question": "Audience?"}',
   '{"kind": "finish", "files": ["<path>"], "answer": "Done"}',
 ];
@@ -471,26 +490,25 @@ function allowanceText(
  * current outcome's files are carried complete, oldest outcome first, as the outcomes are listed. A planner that reads
  * the folder itself is handed each one's reply, the file its outcome names as its step's reply, and opens the rest
  * from the brief's paths. A planner that takes its files attached, as a chat does, cannot open the folder: it is handed
- * `folderFiles`, the user's own folder files recorded for its turn, its selected required files at their recorded
- * identities, then every file each outcome names, as the outcome names them, its reply and the other files its step
- * wrote. A file that is no longer a ready revision (superseded or
+ * the files the user picked for the task (its required files) at their recorded identities, then every file each
+ * outcome names, as the outcome names them, its reply and the other files its step wrote. Any other folder file is only
+ * listed, and a step is handed it by naming it in its inputs. A file that is no longer a ready revision (superseded or
  * found missing) is left out. Whether a carried file is a ready file of the task's workspace, in the checkout recorded
  * on it, is checked where the turn's send begins, which refuses the turn if it is not.
  */
 export function plannerTurnFiles(
-  input: RouterInput, planner: { attached: false } | { attached: true; folderFiles: readonly ReadyFileArtifactRef[] },
+  input: RouterInput, planner: { attached: boolean },
 ): ReadyFileArtifactRef[] {
   const artifactIds = new Set([
     ...(planner.attached ? input.taskConstraints?.requiredArtifactIds ?? [] : []),
     ...input.outcomeContext.flatMap(({ relevance, artifactIds, replyArtifactId }) =>
       relevance !== 'current' ? [] : planner.attached ? artifactIds : replyArtifactId === undefined ? [] : [replyArtifactId]),
   ]);
-  const recordedFiles = [...artifactIds].flatMap((artifactId) => {
+  return [...artifactIds].flatMap((artifactId) => {
     const artifact = input.artifacts.find((candidate) => candidate.artifactId === artifactId);
     // The artifact schema gives every ready row its revision and timestamp.
     return artifact?.readiness === 'ready' ? [artifact as ReadyFileArtifactRef] : [];
   });
-  return planner.attached ? [...planner.folderFiles, ...recordedFiles] : recordedFiles;
 }
 
 /** How many of the task's provider, surface, model, and effort pins the target matches. */

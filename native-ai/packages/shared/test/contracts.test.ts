@@ -6,9 +6,7 @@ import {
   accountTargetPrefix,
   catalogTargetId,
   StrictJsonError,
-  isArtifactReady,
   isAssignmentInFlight,
-  isResolvedTarget,
   isInsideRoot,
   isSafeRelativePath,
   isTurnTerminal,
@@ -18,11 +16,11 @@ import {
   sameResolvedTarget,
   sameSurfaceKey,
   sha256,
-  type ArtifactState,
   type AssignmentState,
   type AttemptState,
   type NativeTurnState,
-  type ResolvedTarget,
+  ResolvedTarget,
+  v,
 } from '../src/index.ts';
 
 test('a surface id names its account binding first, and so does every target id of that surface', () => {
@@ -62,10 +60,10 @@ test('resolved targets require an exact canonical catalog identity', () => {
       modelId: 'model-1', effortId: 'high effort',
     },
   };
-  assert.equal(isResolvedTarget(target), true);
-  assert.equal(isResolvedTarget({ ...target, targetId: 'different#high%20effort' }), false);
-  assert.equal(isResolvedTarget({ ...target, extra: true }), false);
-  assert.equal(isResolvedTarget({ ...target, key: { ...target.key, extra: true } }), false);
+  assert.equal(v.is(ResolvedTarget, target), true);
+  assert.equal(v.is(ResolvedTarget, { ...target, targetId: 'different#high%20effort' }), false);
+  assert.equal(v.is(ResolvedTarget, { ...target, extra: true }), false);
+  assert.equal(v.is(ResolvedTarget, { ...target, key: { ...target.key, extra: true } }), false);
 });
 
 test('portable relative paths reject every syntactic escape form', () => {
@@ -169,21 +167,6 @@ test('native-turn predicates cover every turn state without conflating artifact 
     artifact: 'pending',
   };
   assert.equal(isTurnTerminal(completedWithoutArtifact), true);
-  assert.equal(isArtifactReady(completedWithoutArtifact), false);
-});
-
-test('artifact readiness predicate covers every artifact state independently', () => {
-  const cases: Array<[ArtifactState, boolean]> = [
-    ['not_expected', false],
-    ['pending', false],
-    ['ready', true],
-    ['unavailable', false],
-  ];
-  for (const [artifact, ready] of cases) {
-    const state: AttemptState = { delivery: 'unknown', turn: 'completed', artifact };
-    assert.equal(isArtifactReady(artifact), ready, `${artifact} direct`);
-    assert.equal(isArtifactReady(state), ready, `${artifact} in attempt state`);
-  }
 });
 
 test('exact target equality rejects drift in every surface and resolved-target field', () => {

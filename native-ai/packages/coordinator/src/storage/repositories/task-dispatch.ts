@@ -28,7 +28,6 @@ import {
 import { HOLDS_TURN_LEASE, TURN_ORDER } from '../turn-lease.ts';
 import {
   clone,
-  mergeAttemptState,
   validTimestamp,
   validateId,
 } from '../repository-helpers.ts';
@@ -56,9 +55,9 @@ function releasableHold(session: NativeSessionRecord, row: HolderRow): boolean {
 }
 
 export class TaskDispatchRepository extends ArtifactOutcomeRepository {
-  async putSession(workspaceId: string, session: NativeSessionRecord): Promise<void> {
+  async putSession(session: NativeSessionRecord): Promise<void> {
     validateRecordForWrite('native_sessions', session);
-    return this.write(() => this.insertSessionSync(workspaceId, session));
+    return this.write(() => this.insertSessionSync(session));
   }
 
   /**
@@ -67,7 +66,6 @@ export class TaskDispatchRepository extends ArtifactOutcomeRepository {
    */
   async beginSessionOpen(
     queueItemId: string,
-    workspaceId: string,
     session: NativeSessionRecord,
     assignment: AssignmentRecord,
   ): Promise<void> {
@@ -94,7 +92,7 @@ export class TaskDispatchRepository extends ArtifactOutcomeRepository {
         if (copy?.state === 'integrating') throw new ResourceBusyError('the working copy is being merged');
         if (copy?.state !== 'active') throw new Error(`worktree is unavailable: ${existing.worktreeId}`);
       }
-      this.insertSessionSync(workspaceId, session);
+      this.insertSessionSync(session);
       this.putAssignmentSync(assignment);
     });
   }
@@ -132,10 +130,8 @@ export class TaskDispatchRepository extends ArtifactOutcomeRepository {
   }
 
   /**
-   * Refuses the leased open_session item `queueItemId` with `reason` after its create or attach began, as its start
-   * refuses an open (rejectOpenQueueSync): the account's own answer ends an open there, as it ends a send, and so does
-   * a page still busy past the turn-time limit since the open's chat was asked for, as it ends a turn unsent, and an
-   * open that failed setup (`chatSpent`), whose router chat is given up as a lost one is (spentPlannerChats).
+   * Refuses an open whose create or attach began: on the account's own answer, a page busy past the turn-time limit, or
+   * a failed setup (`chatSpent`, which gives up a router chat: spentPlannerChats).
    */
   async refuseSessionOpen(
     queueItemId: string, reason: string, refusedAt: string, { chatSpent = false } = {},
@@ -483,10 +479,8 @@ export class TaskDispatchRepository extends ArtifactOutcomeRepository {
   }
 
   /**
-   * Persists the turn with its lease and queued send as one commit, once its task is active and its session and
-   * assignment allow it. The turn is bound here, once, to its assignment: its task, session, delivery and the
-   * instruction revision it was composed under; its send start checks that revision is still current and its session's
-   * target, once, as for every turn. A task that is not active takes no turn (TaskNotActiveError).
+   * Persists a turn with its lease and queued send in one commit, binding it once to its assignment. A task that is not
+   * active takes no turn (TaskNotActiveError).
    */
   async reserveDispatch(input: DispatchReservation): Promise<AttemptRecord> {
     validateRecordForWrite('attempts', input.attempt);
@@ -582,13 +576,9 @@ export class TaskDispatchRepository extends ArtifactOutcomeRepository {
   }
 
   /**
-   * Ends turn `attemptId`, whose send or reading its surface proved made nothing, as unsent and no result of its step
-   * or routing run, and passes its lease to its successor `successor.attemptId` in the same write: the same request and
-   * pins, prepared in the same session, one more try on its count (retryCount), which is now the step's or run's turn
-   * (each holds at most one turn that may have reached the product). `successor.send` is the successor's send, queued
-   * in that write, and `successor.event` the handled event that tells the owner the try is made; a worker's step is
-   * queued again for that send. The charge its send start made stays spent. A turn whose cancel was asked, as a stop
-   * asks, is not passed on, and this returns false.
+   * Ends a turn proved to have made nothing, and passes its lease to `successor` in the same write (one more try on
+   * retryCount), so a step or run holds at most one turn that may have reached the product. The send's charge stays
+   * spent. A turn whose cancel was asked is not passed on (returns false).
    */
   async passUnsentTurn(
     attemptId: string,
@@ -660,10 +650,8 @@ export class TaskDispatchRepository extends ArtifactOutcomeRepository {
   }
 
   /**
-   * Fails a turn its send authority refused, before anything reached the product: it fails as not sent. A refused
-   * worker turn of its task's current instruction records why as its blocked outcome and routes its task again, where
-   * routing decides what follows; a refused router turn settles, which wakes its run to report it; a refused Ask reads
-   * as cancelled.
+   * Fails a turn its send authority refused before anything was sent: a worker turn records why as its blocked outcome
+   * and routes its task again; a router turn settles and wakes its run; an Ask reads as cancelled.
    */
   private rejectAttemptSendSync(
     attempt: NativeTurnRecord,
@@ -691,10 +679,8 @@ export class TaskDispatchRepository extends ArtifactOutcomeRepository {
   }
 
   /**
-   * Settles an open its start refused, or one whose create or attach met its account's own answer or a page still busy
-   * past the turn-time limit (settleOpenSync, which routes its task again). An open has no turn to record a blocked
-   * outcome on, so, for a task still on what the open was planned under, an event carries why, and a worker's which
-   * assignment, to its planner's next brief.
+   * Settles a refused open (settleOpenSync). An open has no turn to carry a blocked outcome, so an event tells the
+   * planner's next brief why.
    */
   private rejectOpenQueueSync(
     queueItemId: string,
@@ -715,17 +701,10 @@ export class TaskDispatchRepository extends ArtifactOutcomeRepository {
   }
 
   /**
-   * Settles open `queueItemId`, which ended. A router's routing run fails with `reason`. A task still active on the
-   * open's instruction routes again, where routing decides what follows, as for a refused send: after a refused open,
-   * and after one that failed in a pause of its task when its run's policy is no longer the current one, whose route's
-   * policy check then pauses the task for the owner's explicit resume; a current task the failure paused waits for
-   * Resume instead. A chat whose create began and was never confirmed may hold a conversation nothing can name, so it
-   * closes and is never created again; its close releases a tab its create may have opened. When the open failed in a
-   * pause of its task (`pauses`), a worker's queued assignment waits while its chat may still open, and Resume's
-   * recovery queues that open again (recoverSync); otherwise it is blocked, or cancelled once its task moved on. A
-   * router chat whose open failed setup (`chatSpent`) is given up: it closes unless it opened, and its run records so,
-   * which counts toward the planner chats a task spends in a row (spentPlannerChats). Returns whether the task is still
-   * the active one on what the open was planned under, its policy included.
+   * Settles an ended open: a router's run fails, and a task still on the open's instruction routes again (or waits for
+   * Resume when the failure paused it). A chat whose create began unconfirmed is closed for good, since it may hold an
+   * unnamed conversation; a router chat that failed setup is given up (spentPlannerChats). Returns whether the task is
+   * still active on what the open was planned under.
    */
   protected settleOpenSync(
     queueItemId: string, payload: OpenSessionPayload, task: TaskRecord | null, reason: string, at: string,
@@ -808,9 +787,7 @@ export class TaskDispatchRepository extends ArtifactOutcomeRepository {
     return this.write(() => {
       const attempt = this.readTurnSync(attemptId);
       if (!attempt) throw new Error(`unknown attempt: ${attemptId}`);
-      attempt.state = mergeAttemptState(attempt.state, update.state);
-      // When the turn was first read acknowledged: the write that first makes its delivery so, by whichever reading.
-      if (attempt.state.delivery === 'acknowledged') attempt.acknowledgedAt ??= update.updatedAt;
+      attempt.state = update.state;
       for (const key of ['submittedAt', 'nativeTurnId', 'nativeAttemptAnchor', 'attemptStartedAtMs', 'ambiguityReason'] as const) {
         const value = update[key];
         if (value !== undefined) (attempt as unknown as Record<string, unknown>)[key] = value;

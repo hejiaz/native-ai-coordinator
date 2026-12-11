@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { promises as fsPromises } from 'node:fs';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -361,26 +360,27 @@ test('a step whose route was under way when the owner saved a policy is not put 
   const { database, service, task, asked, sent, saveNext } = await twoSteps(t, 'save-during-route', {
     pools: 2, first: askPerStep, next: keepAwakeOff, save: () => false, again: finishDecision(),
   });
-  // The owner saves the policy while step-1's route lists the folder's files for its brief, which it does after it read
-  // the policy and wrote its task's memory files: a read of the latest policy anywhere before the listing misses it.
-  const { rootPath } = (await database.readWorkspace('workspace-1'))!;
+  // The owner saves the policy once step-1's route has read the latest policy a second time, in its decision resolver,
+  // after the route's own reads: only the read where the step is acted on sees it.
   let armed = false;
   let saved = false;
+  let reads = 0;
   const claim = database.claimNextQueue.bind(database);
   database.claimNextQueue = async (...args) => {
     const item = await claim(...args);
     if (!saved && item?.kind === 'route' && item.payload.frontierIndex === 0 && item.payload.plannedAction) armed = true;
     return item;
   };
-  const readdir = fsPromises.readdir;
-  t.mock.method(fsPromises, 'readdir', async (path: string, options: { withFileTypes: true }) => {
-    if (armed && path === rootPath) {
+  const readPolicy = database.readPolicy.bind(database);
+  database.readPolicy = async (...args: Parameters<typeof readPolicy>) => {
+    const policy = await readPolicy(...args);
+    if (armed && args.length === 0 && ++reads === 2) {
       armed = false;
       saved = true;
       await saveNext();
     }
-    return readdir(path, options);
-  });
+    return policy;
+  };
   await service.runUntilIdle();
   assert.ok(saved);
   assert.deepEqual(await proposed(database, task.taskId), [], 'neither step is put to the owner');

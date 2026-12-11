@@ -97,6 +97,7 @@ function reads(records: Records) {
     readPolicy: async () => ({ revision: 1, policy: createDefaultPolicy() }),
     listDispatchConfirmations: async () => records.confirmations ?? [],
     listRoutingRuns: async () => records.runs ?? [],
+    readRoutingTargets: async () => undefined,
     listTasks: async () => [task],
     listWorkspaces: async () => [{ workspaceId: 'workspace:one', displayName: 'One' }],
     listSessions: async () => view.sessions,

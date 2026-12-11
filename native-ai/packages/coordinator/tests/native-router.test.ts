@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmod, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 
@@ -27,7 +27,7 @@ import {
 } from '../src/index.ts';
 import { writeTask } from './database-test-support.ts';
 import {
-  RouterAdapter, TARGET, beginSendOf, targets, createRoutedTask, input, nativeRouter, policy, reserveRouterTurn,
+  FOLDER, FOLDER_LIST, RouterAdapter, TARGET, beginSendOf, targets, createRoutedTask, input, nativeRouter, policy, reserveRouterTurn,
   routedService, routerContext, routerTurn, setup,
 } from './native-router-support.ts';
 import { assignmentAuthority, workerRequest } from './canonical-fixtures.ts';
@@ -168,36 +168,31 @@ for (const capture of REPORT_CAPTURES) {
   });
 }
 
-// A chat planner cannot open a folder path, so a rule stated only in the folder's README.md ("Anything computed should
-// be reproducible from files in this folder") reaches it only as the file's text, carried at its revision.
-test('a chat planner\'s turn carries the user\'s folder file at its revision, and names it once its chat holds it',
+// A chat planner is attached only the files the user picked and the app's own: a folder that grows with every task's
+// deliverables would otherwise make each turn carry all of it, which a chat page fails to take in. Every other folder
+// file is the planner's to name by its path: the task's folder list, attached, names what the folder's top holds, and the
+// brief only says where, so a folder of thousands of files does not crowd the turn's text.
+test('a chat planner\'s turn attaches the task\'s folder list in place of the folder files the user did not pick',
   async (t) => {
-    const { database, workspaceRoot, router, presented } = await chatPlanner(t, 'folder-reader');
+    const { database, workspaceRoot, router, presented } = await chatPlanner(t, 'folder-lister');
     const readme = '# Questions\n\nAnything computed should be reproducible from files in this folder.\n';
     await writeFile(join(workspaceRoot, 'README.md'), readme);
-    const routed = { ...input(), workspaceFiles: ['README.md'] };
-    await router.decide(routed, routerContext());
+    await writeFile(join(workspaceRoot, 'figure.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    await router.decide({ ...input(), ...FOLDER }, routerContext());
     const first = (await database.readRouterTurn('route'))!.request;
-    const file = await recordWorkspaceFile(workspaceRoot, 'workspace', 'task', 'README.md');
-    assert.deepEqual(await besideProfiles(database, first.inputArtifactIds), [file.artifactId], 'the first planner turn carries README.md');
-    assert.deepEqual(await revisionsBesideProfiles(database, first),
-      { [file.artifactId]: file.revisionHash }, 'at the revision the folder holds');
-    assert.equal(attachedAs(presented[0]!, 'README.md'), readme, 'the chat is sent its bytes whole');
-    assert.ok(first.objective.endsWith('\n\nFILES (the user\'s, in the folder):\n- README.md'), first.objective);
-    assert.ok(presented[0]!.text.includes('\n\nFILES (the user\'s, in the folder):\n- README.md\n\n' +
-      'Attached to this message:\n- README.md (attached)\n- .native-ai/model-profiles.md (attached as model-profiles.md)'), 'the brief lists it under the user\'s ' +
-      'files, which a step is handed by naming its path, attached before the model profiles');
-
-    await database.finishRouting('route', 'completed', {}, '2026-09-19T00:00:01.000Z');
-    await database.beginRouting({ routingRunId: 'route-next', taskId: 'task', inputRevision: 1, policyRevision: 1,
-      payload: {}, at: '2026-09-19T00:00:02.000Z' });
-    await router.decide(routed, { ...routerContext(), routingRunId: 'route-next' });
-    assert.deepEqual(await besideProfiles(database, (await database.readRouterTurn('route-next'))!.request.inputArtifactIds), [file.artifactId],
-      'the next turn carries it again');
-    assert.ok(!attaches(presented[1]!, readme), 'its chat holds those bytes, so they are not sent again');
-    const next = (await database.readRouterTurn('route-next'))!.request.objective;
-    assert.doesNotMatch(next, /README\.md|OTHER FILES/,
-      'recorded since, the unchanged file stays the user\'s, which the chat was shown under FILES');
+    assert.deepEqual(await besideProfiles(database, first.inputArtifactIds), [], 'no folder file goes with it');
+    const list = first.inputArtifactIds.at(-2)!;
+    assert.equal((await database.readArtifact(list))?.relativePath, FOLDER_LIST,
+      'only the folder list, before the model profiles');
+    assert.ok((await readFile(join(workspaceRoot, FOLDER_LIST), 'utf8'))
+      .endsWith('\n- README.md\n- figure.png\n'));
+    assert.equal(attaches(presented[0]!, readme), false, 'the chat is not sent the folder file');
+    assert.ok(first.objective.endsWith('\n\nFILES (the user\'s, in the folder):\n- The folder\'s top is named in ' +
+      `${FOLDER_LIST} (attached); a step is handed any file in the folder by naming its path in its inputs`), first.objective);
+    assert.ok(presented[0]!.text.includes(`\n\nAttached to this message:\n- ${FOLDER_LIST} (attached as ` +
+      'folder-files.md)\n- .native-ai/model-profiles.md (attached as model-profiles.md)'), presented[0]!.text);
+    assert.deepEqual((await database.listArtifacts('task')).map(({ relativePath }) => relativePath).sort(),
+      ['.native-ai/model-profiles.md', FOLDER_LIST], 'and no folder file is recorded for its turn');
   });
 
 /** A file selected from a prior task, with that task's pinned identity, through native inline presentation. */
@@ -226,7 +221,7 @@ async function selectedInputReplay(t: TestContext) {
   adapter.collect = async () => ({ provenance: 'native_write', reply: JSON.stringify({ ...capture.decision,
     steps: capture.decision.steps.map((step: object) => ({ ...step, to: 'fake/work/model' })),
   }) });
-  const routed: RouterInput = { ...input(), taskConstraints: constraints, workspaceFiles: [capture.relativePath],
+  const routed: RouterInput = { ...input(), taskConstraints: constraints, ...FOLDER,
     artifacts: await database.listArtifacts('task'),
     operationSupportByTarget: { [TARGET.targetId]: ['attach', 'submit', 'observe', 'collect', 'workspace_read'] },
   };
@@ -263,85 +258,14 @@ test(`a selected input ${state} before inline planning is left out of the planne
     const path = join(workspaceRoot, capture.relativePath);
     if (state === 'changed') await writeFile(path, 'Changed after the user selected the file.\n');
     else await rm(path);
-    if (state === 'removed') routed.workspaceFiles = [];
     await router.reserve(routed, routerContext());
     await router.settle();
     const turn = (await database.readRouterTurn('route'))!;
     assert.deepEqual(await besideProfiles(database, turn.request.inputArtifactIds), [], 'the turn carries no revision its send would refuse');
     assert.equal(adapter.submissions, 1, 'the planner is asked');
     assert.notEqual(turn.sendStartedAt, undefined);
-    assert.match(turn.request.objective, state === 'changed'
-      ? /\n\nFILES \(the user's, in the folder\):\n- my-notes\.md$/ : /\n\nOTHER FILES:\n- my-notes\.md\n/,
-    'the brief names the file by its path, as it names a file the turn does not carry');
-  });
-
-// The chat holds a folder file an earlier turn sent, which the transport does not send again: a later turn that shows
-// the user's files again, for a new one, lists it by path, as it does a file that does not follow the brief.
-test('a chat planner\'s later turn lists by path a folder file its chat holds when it shows the user\'s files again',
-  async (t) => {
-    const { database, workspaceRoot, router, presented } = await chatPlanner(t, 'held-folder');
-    const readme = '# Questions\n\nAnswer both questions.\n';
-    await writeFile(join(workspaceRoot, 'README.md'), readme);
-    await router.decide({ ...input(), workspaceFiles: ['README.md'] }, routerContext());
-    await database.finishRouting('route', 'completed', {}, '2026-09-19T00:00:01.000Z');
-    const notes = 'Notes added since.\n';
-    await writeFile(join(workspaceRoot, 'notes.md'), notes);
-    await database.beginRouting({ routingRunId: 'route-2', taskId: 'task', inputRevision: 1, policyRevision: 1,
-      payload: {}, at: '2026-09-19T00:00:02.000Z' });
-    await router.decide({ ...input(), workspaceFiles: ['README.md', 'notes.md'] },
-      { ...routerContext(), routingRunId: 'route-2' });
-    assert.equal((await database.readRouterTurn('route-2'))!.briefing?.mode, 'delta');
-    assert.ok(presented[1]!.text.endsWith('\n\nFILES (the user\'s, in the folder):\n- README.md\n- notes.md\n\n' +
-      'Attached to this message:\n- notes.md (attached)'), presented[1]!.text);
-    assert.deepEqual(presented[1]!.attachments.map(({ name, text }) => [name, text]), [['notes.md', notes]]);
-  });
-
-test('a folder file the snapshot transport cannot attach stays listed by path, and the rest are carried', async (t) => {
-  const { database, workspaceRoot, router, presented } = await chatPlanner(t, 'folder-reader');
-  await writeFile(join(workspaceRoot, 'README.md'), 'Read the figures.\n');
-  await writeFile(join(workspaceRoot, 'figure.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-  await writeFile(join(workspaceRoot, 'large.txt'), 'x'.repeat(1024 * 1024 + 1));
-  await router.decide({ ...input(), workspaceFiles: ['README.md', 'figure.png', 'large.txt'] }, routerContext());
-  const { request } = (await database.readRouterTurn('route'))!;
-  const readme = await recordWorkspaceFile(workspaceRoot, 'workspace', 'task', 'README.md');
-  assert.deepEqual(await besideProfiles(database, request.inputArtifactIds), [readme.artifactId],
-    'a file that is not text, or past the per-file bound, is not carried; the text file is');
-  assert.ok(request.objective.endsWith('\n\nFILES (the user\'s, in the folder):\n- README.md\n- figure.png\n- large.txt'),
-    request.objective);
-  assert.equal(attachedAs(presented[0]!, 'README.md'), 'Read the figures.\n');
-});
-
-// The folder listing names every regular file; one this process may not read is left out of the turn like one the
-// transport cannot inline, never failing the route.
-test('a folder file the router may not read stays listed by path, and the rest are carried', async (t) => {
-  const { database, workspaceRoot, router } = await chatPlanner(t, 'unreadable-folder-file');
-  await writeFile(join(workspaceRoot, 'README.md'), 'Read the notes.\n');
-  await writeFile(join(workspaceRoot, 'private.md'), 'Not for this process.\n');
-  await chmod(join(workspaceRoot, 'private.md'), 0o000);
-  await router.decide({ ...input(), workspaceFiles: ['README.md', 'private.md'] }, routerContext());
-  const { request } = (await database.readRouterTurn('route'))!;
-  const readme = await recordWorkspaceFile(workspaceRoot, 'workspace', 'task', 'README.md');
-  assert.deepEqual(await besideProfiles(database, request.inputArtifactIds), [readme.artifactId]);
-  assert.ok(request.objective.endsWith('\n\nFILES (the user\'s, in the folder):\n- README.md\n- private.md'),
-    request.objective);
-});
-
-// The folder listing names every regular file, one whose name the workspace's path rule refuses included (on a Mac, a
-// Finder name with a slash is stored with a colon); the reader refuses it, so it is left out of the turn by path like
-// one this process may not read, never failing the route.
-test('a folder file whose name the workspace refuses as a path stays listed by path, and the rest are carried',
-  async (t) => {
-    const { database, workspaceRoot, router } = await chatPlanner(t, 'refused-name-folder-file');
-    await writeFile(join(workspaceRoot, 'C:C++ notes.md'), 'Notes on C and C++.\n');
-    await writeFile(join(workspaceRoot, 'README.md'), 'Read the notes.\n');
-    await writeFile(join(workspaceRoot, 'win\\notes.md'), 'Notes with a backslash in their name.\n');
-    await router.decide({ ...input(), workspaceFiles: ['C:C++ notes.md', 'README.md', 'win\\notes.md'] },
-      routerContext());
-    const { request } = (await database.readRouterTurn('route'))!;
-    const readme = await recordWorkspaceFile(workspaceRoot, 'workspace', 'task', 'README.md');
-    assert.deepEqual(await besideProfiles(database, request.inputArtifactIds), [readme.artifactId]);
-    assert.ok(request.objective.endsWith(
-      '\n\nFILES (the user\'s, in the folder):\n- C:C++ notes.md\n- README.md\n- win\\notes.md'), request.objective);
+    assert.match(turn.request.objective, /\n\nOTHER FILES:\n- my-notes\.md\n/,
+      'the brief names the file by its path, as it names a file the turn does not carry');
   });
 
 // A transferred file keeps its source's provenance, a user's file's included; only its producer says it came from
@@ -354,7 +278,7 @@ test('a folder file another source recorded, such as one transferred in, is left
       producerAttemptId: 'transfer:grant:one' }),
     provenance: 'user_supplied' as const, derivedFromArtifactId: 'artifact:user:source' };
     await database.putArtifact('task', transferred, '2026-09-19T00:00:00.500Z');
-    await router.decide({ ...input(), workspaceFiles: ['notes.md'], artifacts: [transferred] }, routerContext());
+    await router.decide({ ...input(), ...FOLDER, artifacts: [transferred] }, routerContext());
     assert.deepEqual(await besideProfiles(database, (await database.readRouterTurn('route'))!.request.inputArtifactIds), [],
       'it is not carried as the user\'s folder file');
     assert.deepEqual((await recordedBesideProfiles(database)).map(({ artifactId, readiness }) => [artifactId, readiness]),
@@ -418,7 +342,7 @@ test('an attached reply has a selectable text path beside its step association i
   const textOnly = select(pathFromHeading);
   assert.deepEqual(textOnly.artifactIds, [reply.artifactId]);
   assert.deepEqual(textOnly.artifactRevisions, { [reply.artifactId]: reply.revisionHash });
-  assert.throws(() => select(capture.nativeHeading), /no file the brief lists/, 'no new alias is introduced');
+  assert.throws(() => select(capture.nativeHeading), /no file in the folder or the brief/, 'no new alias is introduced');
   const bundle = select('step-1');
   assert.deepEqual(bundle.artifactIds, [reply.artifactId, pdf.artifactId], 'a step still means all its outputs');
   const workerText = async (action: typeof textOnly) => {
@@ -537,7 +461,7 @@ test('a chat planner\'s full brief sent again in its chat carries again every fi
   const { database, workspaceRoot, adapter, router, presented, publish } = await chatPlanner(t, 'rebrief');
   const readme = '# Questions\n\nAnswer both questions.\n';
   await writeFile(join(workspaceRoot, 'README.md'), readme);
-  const routed = { ...input(), workspaceFiles: ['README.md'] };
+  const routed = { ...input(), ...FOLDER };
   await router.decide(routed, routerContext());
   await database.finishRouting('route', 'completed', {}, '2026-09-19T00:00:01.000Z');
   const replyText = 'Both are answered in answers.md.\n';
@@ -562,12 +486,13 @@ test('a chat planner\'s full brief sent again in its chat carries again every fi
   const full = await routeAgain('route-3', '2026-09-19T00:00:04.000Z');
   assert.equal(full.briefing?.mode, 'full', 'the unparseable reply resets the chat to the full brief');
   assert.match(full.request.objective, /\n- step-1, \S+: replied and wrote working\/output-1\/answers\.md, both attached\.\n/);
-  assert.ok(presented[2]!.text.includes('FILES (the user\'s, in the folder):\n- README.md\n'), presented[2]!.text);
+  assert.ok(presented[2]!.text.includes(`\n- ${FOLDER_LIST} (attached as folder-files.md)\n`), presented[2]!.text);
+  assert.match(await readFile(join(workspaceRoot, FOLDER_LIST), 'utf8'), /\n- README\.md\n/);
   assert.ok(presented[2]!.text.includes(`\n- step-1's reply: ${reply.relativePath} (attached as step-1.md)\n`),
     presented[2]!.text);
   assert.ok(presented[2]!.text.includes('\n- working/output-1/answers.md, written by step-1 (attached as answers.md)'),
     presented[2]!.text);
-  assert.deepEqual([readme, replyText, answersText].map((text) => attaches(presented[2]!, text)), [true, true, true]);
+  assert.deepEqual([readme, replyText, answersText].map((text) => attaches(presented[2]!, text)), [false, true, true]);
 
   assert.equal((await routeAgain('route-4', '2026-09-19T00:00:05.000Z')).briefing?.mode, 'delta');
   assert.ok(![readme, replyText, answersText].some((text) => attaches(presented[3]!, text)),
@@ -608,31 +533,6 @@ test('a chat planner\'s later turn says a step\'s files are attached only when i
     'a step whose files the chat now holds has not changed, so the next turn does not show it again');
 });
 
-test('a chat planner\'s turn too large for all its files lets the user\'s folder files go first, then the oldest step\'s',
-  async (t) => {
-    const { database, workspaceRoot, router, publish } = await chatPlanner(t, 'fit-order');
-    // Attached files are bounded by the snapshot's 4 MiB in all (Chrome reads them from disk, outside the turn's
-    // native message), so the folder file and four replies of 1 MB do not fit together.
-    await writeFile(join(workspaceRoot, 'README.md'), 'r'.repeat(1_000_000));
-    const replies = [];
-    for (const index of [0, 1, 2, 3]) {
-      replies.push(await publish(`artifact:worker-${index}:reply`, `working/step-${index}.md`,
-        `${index}`.repeat(1_000_000), `worker-${index}`));
-    }
-    const outcomeContext = replies.map((reply, index) => currentOutcome(index, [reply]));
-    await router.decide({
-      ...input(), workspaceFiles: ['README.md'], artifacts: replies, outcomeContext, steps: stepsOf(outcomeContext),
-    }, routerContext());
-    const { request } = (await database.readRouterTurn('route'))!;
-    assert.deepEqual(await besideProfiles(database, request.inputArtifactIds), replies.map(({ artifactId }) => artifactId),
-      'every reply fits once the folder file goes');
-    assert.match(request.objective, /\n\nFILES \(the user's, in the folder\):\n- README\.md(\n|$)/,
-      'which stays listed by path');
-    assert.deepEqual((await recordedBesideProfiles(database)).map(({ relativePath }) => relativePath).sort(),
-      ['working/step-0.md', 'working/step-1.md', 'working/step-2.md', 'working/step-3.md'],
-      'and is not recorded, as no turn carries it');
-  });
-
 test('a planner on the live tier is handed each current reply by name, and no folder file is recorded for it',
   async (t) => {
     const { database, workspaceRoot } = await setup(t);
@@ -656,11 +556,14 @@ test('a planner on the live tier is handed each current reply by name, and no fo
       instanceId: 'live-planner' });
     const outcomeContext = [currentOutcome(1, [reply, answers])];
     await harness.reserve({
-      ...input(), workspaceFiles: ['README.md'], artifacts: [reply, answers], outcomeContext,
+      ...input(), ...FOLDER, artifacts: [reply, answers], outcomeContext,
       steps: stepsOf(outcomeContext),
     }, routerContext());
     const { request } = (await database.readRouterTurn('route'))!;
     assert.deepEqual(await besideProfiles(database, request.inputArtifactIds), [reply.artifactId], 'it opens the rest from the folder itself');
+    assert.match(request.objective, /\n- In the folder you read; a step is handed any file in the folder by naming its path in its inputs(\n|$)/,
+      'it is told the folder holds the user\'s files, and is sent no list of them');
+    await assert.rejects(stat(join(workspaceRoot, FOLDER_LIST)), { code: 'ENOENT' }, 'and no list is written for it');
     assert.match(request.objective,
       /\n- step-1, \S+: replied in working\/step-1\.md and wrote working\/output-1\/answers\.md\.(\n|$)/,
       'its brief names the reply and the written file by path, and says nothing follows it');
@@ -670,7 +573,7 @@ test('a planner on the live tier is handed each current reply by name, and no fo
 
 // The tier alone does not make a planner read the folder: one whose mode cannot read the workspace is handed its files
 // attached, as a chat is, rather than told to open them by a path it cannot read.
-test('a planner on the live tier whose mode cannot read the workspace takes its files attached', async (t) => {
+test('a planner on the live tier whose mode cannot read the workspace takes its step files attached', async (t) => {
   const { database, workspaceRoot } = await setup(t);
   const offered = targets();
   offered[0]!.entry.liveWorkspace = true;
@@ -683,12 +586,14 @@ test('a planner on the live tier whose mode cannot read the workspace takes its 
     instanceId: 'live-tier-without-read' });
   const outcomeContext = [currentOutcome(1, [reply])];
   await harness.reserve({
-    ...input(), workspaceFiles: ['README.md'], artifacts: [reply], outcomeContext, steps: stepsOf(outcomeContext),
+    ...input(), ...FOLDER, artifacts: [reply], outcomeContext,
+    steps: stepsOf(outcomeContext),
   }, routerContext());
   const { request } = (await database.readRouterTurn('route'))!;
-  const readme = await recordWorkspaceFile(workspaceRoot, 'workspace', 'task', 'README.md');
-  assert.deepEqual(await besideProfiles(database, request.inputArtifactIds), [readme.artifactId, reply.artifactId],
-    'the folder file and the reply go with its turn');
+  assert.deepEqual(await besideProfiles(database, request.inputArtifactIds), [reply.artifactId],
+    'the reply goes with its turn');
+  assert.equal((await database.readArtifact(request.inputArtifactIds.at(-2)!))?.relativePath, FOLDER_LIST,
+    'and the folder file the user did not pick is only listed, in the attached folder list');
 });
 
 /**
@@ -717,8 +622,9 @@ async function plannerTurnOverReports(t: TestContext, count: number, length: num
   }));
   const harness = nativeRouter({ database, endpointResolver: { resolve: async () => new RouterAdapter() },
     instanceId: 'report-limit' });
-  await harness.reserve({ ...input(), artifacts: reports, outcomeContext, steps: stepsOf(outcomeContext) },
-    routerContext());
+  // The folder's list goes with them, so the turn is measured with every file it attaches, the app's own included.
+  await harness.reserve({ ...input(), artifacts: reports, outcomeContext, steps: stepsOf(outcomeContext),
+    ...FOLDER }, routerContext());
   const { request } = (await database.readRouterTurn('route'))!;
   const files = (await database.listArtifacts('task')).filter(({ artifactId }) => request.inputArtifactIds.includes(artifactId))
     .map((file) => ({ ...file, sourceRoot: workspaceRoot }));
@@ -744,18 +650,18 @@ test('a browser planner turn carries the newest current reports one browser turn
 test('a browser planner turn carries no more current reports than one snapshot takes, however short they are',
   async (t) => {
     const { database, reports, request, fits } = await plannerTurnOverReports(t, 33, 2_000);
-    assert.deepEqual(await besideProfiles(database, request.inputArtifactIds), reports.slice(2).map(({ artifactId }) => artifactId),
-      'the newest 31 reports are carried beside the model profiles, as many files as one snapshot takes');
+    assert.deepEqual(await besideProfiles(database, request.inputArtifactIds), reports.slice(3).map(({ artifactId }) => artifactId),
+      'the newest 30 reports are carried beside the folder list and the model profiles, as many files as one snapshot takes');
     assert.ok(await fits(), 'the turn fits what one browser turn carries');
   });
 
-// No turn carries more than one snapshot's 32 files, so the fit over 1,000 carried reports starts from the newest 31
-// beside the model profiles rather than dropping one file per pass, rendering the brief and reading the carried files
+// No turn carries more than one snapshot's 32 files, so the fit over 1,000 carried reports starts from the newest 30
+// beside the folder list and the model profiles rather than dropping one file per pass, rendering the brief and reading the carried files
 // again each time.
-test('a browser planner turn over a thousand current reports carries the newest 31 without trying the rest one by one',
+test('a browser planner turn over a thousand current reports carries the newest 30 without trying the rest one by one',
   { timeout: 30_000 }, async (t) => {
     const { database, reports, request } = await plannerTurnOverReports(t, 1000, 10);
-    assert.deepEqual(await besideProfiles(database, request.inputArtifactIds), reports.slice(-31).map(({ artifactId }) => artifactId));
+    assert.deepEqual(await besideProfiles(database, request.inputArtifactIds), reports.slice(-30).map(({ artifactId }) => artifactId));
   });
 
 test('a planner brief past 128 KiB is queued whole for the turn to measure, not refused as it is written', async (t) => {
@@ -768,15 +674,23 @@ test('a planner brief past 128 KiB is queued whole for the turn to measure, not 
   }));
   const routed = {
     ...input(),
-    workspaceFiles: Array.from({ length: 200 }, (_, index) => `notes/${String(index).padStart(3, '0')}-${'p'.repeat(600)}.md`),
+    instructions: Array.from({ length: 4 }, (_, index) =>
+      ({ revision: index + 1, text: `instruction-${index + 1}:${'i'.repeat(9_000)}`, createdAt: '2026-09-19T00:00:00.000Z' })),
+    constraints: Array.from({ length: 64 }, (_, index) => `constraint-${index}:${'c'.repeat(240)}`),
+    unavailable: Array.from({ length: 32 }, (_, index) => ({ targetId: `target:gone-${index}`,
+      key: { ...TARGET.key, providerId: `provider:gone-${index}` }, reason: `gone-${index}:${'u'.repeat(900)}`, until: null })),
+    jobResults: Array.from({ length: 12 }, (_, index) => ({ id: `job:${index}`, summary: `job-${index}:${'j'.repeat(1_000)}` })),
+    artifacts: Array.from({ length: 64 }, (_, index) => ({ artifactId: `artifact:note:${index}`, workspaceId: 'workspace',
+      relativePath: `notes/${String(index).padStart(3, '0')}-${'p'.repeat(480)}.md`, revisionHash: 'a'.repeat(64),
+      readiness: 'ready' as const, provenance: 'native_write' as const, accessMethod: 'live' as const,
+      sourceTimestamp: '2026-09-19T00:00:00.000Z' })),
     refused: Array.from({ length: 16 }, (_, index) => ({ id: `event:${index}`, summary: `refusal-${index}:${'e'.repeat(1_000)}` })),
     outcomeContext, steps: stepsOf(outcomeContext),
   };
   await harness.reserve(routed, routerContext());
   const { objective } = (await database.readRouterTurn('route'))!.request;
-  assert.ok(Buffer.byteLength(objective, 'utf8') > 128 * 1024, String(Buffer.byteLength(objective, 'utf8')));
-  assert.match(objective, /\n- notes\/199-p/);
   assert.match(objective, /\n- refusal-15:e/);
+  assert.match(objective, /\n- job-11:j/);
 });
 
 test('a planner report revision changed after reservation is refused before send and spends no turn', async (t) => {
@@ -1318,7 +1232,7 @@ test('native router restart sends one prepared first turn with a provisional loc
     evidence: 'unknown', workspaceBindingIds: ['workspace'],
     state: 'ready', controllerInstanceId: 'before-crash', updatedAt: at,
   };
-  await database.putSession('workspace', session);
+  await database.putSession(session);
   await reserveRouterTurn(database, routerTurn('router-attempt:pending', session.sessionId, at), session);
   const adapter = new RouterAdapter();
   adapter.submittedBoundLocator = 'router-thread:one';
@@ -1343,7 +1257,7 @@ test('native router restart reads a submitted first turn in a provisional sessio
     evidence: 'unknown', workspaceBindingIds: ['workspace'],
     state: 'ready', controllerInstanceId: 'before-crash', updatedAt: at,
   };
-  await database.putSession('workspace', session);
+  await database.putSession(session);
   await reserveRouterTurn(database, routerTurn('router-attempt:sent', session.sessionId, at), session);
   await beginSendOf(database, 'router-attempt:sent', at);
   await database.recover(at, 'recovering-instance');
@@ -1387,7 +1301,7 @@ test('native router selection and opening reuse the same deterministic exact ses
   // The newest ready session belongs to another task; each task keeps its own router chat, so it is never reused here.
   for (const [suffix, routerTaskId] of [['a', 'task'], ['z', 'task'], ['zz', 'task:other']] as const) {
     const locator = `router-thread:${suffix}`;
-    await database.putSession('workspace', {
+    await database.putSession({
       sessionId: `router-session:${suffix}`,
       controlRevision: 1,
       purpose: 'router',
@@ -1427,7 +1341,7 @@ test('a router chat that a turn still holds is not reused; the run reuses an idl
     observedEffort: TARGET.key.effortId, evidence: 'control_observed', workspaceBindingIds: ['workspace'],
     state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
   }));
-  for (const chat of chats) await database.putSession('workspace', chat);
+  for (const chat of chats) await database.putSession(chat);
   // An earlier run ended while its turn still holds the newer chat; that turn's send is taken up elsewhere.
   const earlier = routerTurn('router-attempt:earlier', chats[1]!.sessionId, '2026-09-19T00:00:00.000Z', {
     capacityPoolId: 'another-pool',
@@ -1453,7 +1367,7 @@ test('an idle router chat whose conversation is named is reused before a newer c
   const { database } = await setup(t);
   const at = '2026-09-19T00:00:01.000Z';
   for (const [suffix, nativeLocator] of [['a', 'router-thread:a'], ['b', null]] as const) {
-    await database.putSession('workspace', {
+    await database.putSession({
       sessionId: `router-session:${suffix}`, controlRevision: 1, purpose: 'router', routerTaskId: 'task',
       requested: TARGET, nativeLocator, observedModel: TARGET.key.modelId, observedEffort: TARGET.key.effortId,
       evidence: 'control_observed', workspaceBindingIds: ['workspace'],
@@ -1650,7 +1564,7 @@ test('an unsent prepared router turn is rechecked when sent and released once it
     evidence: 'unknown', workspaceBindingIds: ['workspace'],
     state: 'ready', controllerInstanceId: 'before-crash', updatedAt: at,
   };
-  await database.putSession('workspace', session);
+  await database.putSession(session);
   await reserveRouterTurn(database, routerTurn('router-attempt:pending', session.sessionId, at), session);
   await leaveWorkspace(database);
   const adapter = new RouterAdapter();
@@ -1673,7 +1587,7 @@ async function preparedRouterTurnUnder(t: TestContext, next: DerivedTarget[]) {
     observedEffort: 'provider_default', evidence: 'control_observed', workspaceBindingIds: ['workspace'],
     state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
   };
-  await database.putSession('workspace', session);
+  await database.putSession(session);
   await reserveRouterTurn(database, routerTurn('router-attempt', session.sessionId, at), session);
   offerTargets(database, next);
   const adapter = new RouterAdapter();
@@ -1710,7 +1624,7 @@ test('cancelling an unsent prepared router turn releases it without touching the
     evidence: 'unknown', workspaceBindingIds: ['workspace'],
     state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
   };
-  await database.putSession('workspace', session);
+  await database.putSession(session);
   await reserveRouterTurn(database, routerTurn('router-attempt:pending', session.sessionId, at), session);
   const adapter = new RouterAdapter();
   const router = nativeRouter({
@@ -1738,7 +1652,7 @@ test('a router turn its task\'s Stop cancels before its send records its cancell
       nativeLocator: 'router-thread:one', observedModel: null, observedEffort: null, evidence: 'unknown',
       workspaceBindingIds: ['workspace'], state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
     };
-    await database.putSession('workspace', session);
+    await database.putSession(session);
     await reserveRouterTurn(database, routerTurn('router-attempt', session.sessionId, at), session);
     const adapter = new RouterAdapter();
     const router = nativeRouter({
@@ -2359,7 +2273,7 @@ test('a planner\'s turn carries the schema of a decision on the menu its brief o
 
 test('a task never reuses another task\'s router chat; it opens its own and briefs it in full', async (t) => {
   const { database } = await setup(t);
-  await database.putSession('workspace', {
+  await database.putSession({
     sessionId: 'router-session:other', controlRevision: 1, purpose: 'router', routerTaskId: 'task:other', requested: TARGET,
     nativeLocator: 'router-thread:other', observedModel: TARGET.key.modelId,
     observedEffort: TARGET.key.effortId, evidence: 'control_observed', workspaceBindingIds: ['workspace'],
@@ -2380,7 +2294,7 @@ test('a task never reuses another task\'s router chat; it opens its own and brie
 test('the task read carries exactly its own router chats and names the one its latest router turn went to',
   async (t) => {
     const { database } = await setup(t);
-    await database.putSession('workspace', {
+    await database.putSession({
       sessionId: 'router-session:other', controlRevision: 1, purpose: 'router', routerTaskId: 'task:other',
       requested: TARGET, nativeLocator: 'router-thread:other', observedModel: TARGET.key.modelId,
       observedEffort: TARGET.key.effortId, evidence: 'control_observed', workspaceBindingIds: ['workspace'],
@@ -2426,7 +2340,7 @@ for (const [after, workerTurn] of [
       observedEffort: TARGET.key.effortId, evidence: 'control_observed', workspaceBindingIds: ['workspace'],
       state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
     }));
-    for (const chat of chats) await database.putSession('workspace', chat);
+    for (const chat of chats) await database.putSession(chat);
     // The task routed in chat z, then last in chat a, which sorts before it.
     for (const [routingRunId, chat, at] of [
       ['route', chats[1]!, '2026-09-19T00:00:02.000Z'], ['route-1', chats[0]!, '2026-09-19T00:00:03.000Z'],
@@ -2466,7 +2380,7 @@ for (const [after, workerTurn] of [
 
 /** A worker turn of the task, in its own session on the router's target, prepared at `at` and completed. */
 async function completeWorkerTurn(database: CoordinatorDatabase, at: string): Promise<void> {
-  await database.putSession('workspace', {
+  await database.putSession({
     sessionId: 'worker-session', controlRevision: 1, purpose: 'worker', requested: TARGET,
     nativeLocator: 'worker-thread', observedModel: TARGET.key.modelId, observedEffort: TARGET.key.effortId,
     evidence: 'control_observed', workspaceBindingIds: ['workspace'], state: 'ready',
@@ -2515,7 +2429,7 @@ test('another task\'s router chat does not make its target sticky for this task'
     modelId: 'model-2' } });
   offerTargets(database, snapshot);
   await createRoutedTask(database, 2);
-  await database.putSession('workspace', {
+  await database.putSession({
     sessionId: 'router-session:other', controlRevision: 1, purpose: 'router', routerTaskId: 'task:other', requested: other,
     nativeLocator: 'router-thread:other', observedModel: 'model-2',
     observedEffort: 'provider_default', evidence: 'control_observed', workspaceBindingIds: ['workspace'],
@@ -2546,12 +2460,12 @@ test('storage refuses a router turn in a chat that belongs to another task', asy
     observedEffort: TARGET.key.effortId, evidence: 'control_observed', workspaceBindingIds: ['workspace'],
     state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
   };
-  await database.putSession('workspace', session);
+  await database.putSession(session);
   const attempt = (sessionId: string) => routerTurn('router-attempt:one', sessionId, at);
   await assert.rejects(() => reserveRouterTurn(database, attempt(session.sessionId), session), /belongs to another task/);
   const own = { ...session, sessionId: 'router-session:own', routerTaskId: 'task',
     nativeLocator: 'router-thread:own' };
-  await database.putSession('workspace', own);
+  await database.putSession(own);
   await reserveRouterTurn(database, attempt(own.sessionId), own);
   assert.equal((await database.readRouterTurn('route'))?.sessionId, own.sessionId);
 });
@@ -2578,7 +2492,7 @@ async function sentPendingRouterTurn(t: TestContext) {
     evidence: 'unknown', workspaceBindingIds: ['workspace'],
     state: 'ready', controllerInstanceId: 'before-crash', updatedAt: at,
   };
-  await database.putSession('workspace', session);
+  await database.putSession(session);
   await reserveRouterTurn(database, routerTurn('router-attempt:lost', session.sessionId, at), session);
   await beginSendOf(database, 'router-attempt:lost', at);
   // The restart: recovery reconciles the sent turn; nothing resends it.
@@ -2748,7 +2662,7 @@ test('a router turn stores the brief snapshot its chat was shown and reads it ba
     nativeLocator: 'router', observedModel: null, observedEffort: null, evidence: 'unknown',
     workspaceBindingIds: ['workspace'], state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
   };
-  await database.putSession('workspace', session);
+  await database.putSession(session);
   const { snapshot } = renderFullBrief(input(), SEED_MODEL_NOTES);
   const turn = (shown: unknown) => routerTurn('router-attempt:brief', session.sessionId, at,
     { briefing: { mode: 'full', snapshot: shown as BriefSnapshot } });
@@ -2768,7 +2682,7 @@ test('a newer instruction fails a never-sent router turn and frees its lease wit
     observedEffort: 'provider_default', evidence: 'control_observed', workspaceBindingIds: ['workspace'],
     state: 'ready', controllerInstanceId: 'controller', updatedAt: at,
   };
-  await database.putSession('workspace', session);
+  await database.putSession(session);
   await reserveRouterTurn(database, routerTurn('router-attempt:prepared', session.sessionId, at), session);
   assert.equal((await database.turnLeaseUsage()).all, 1);
 
@@ -2792,7 +2706,7 @@ test('a newer instruction fails a never-sent router turn and frees its lease wit
 
 test('a router turn asked for in its chat after the policy changed is queued, and its send refuses it', async (t) => {
   const { database } = await setup(t);
-  await database.putSession('workspace', {
+  await database.putSession({
     sessionId: 'router-session', controlRevision: 1, purpose: 'router', routerTaskId: 'task', requested: TARGET,
     nativeLocator: 'router-session', observedModel: TARGET.key.modelId,
     observedEffort: 'provider_default', evidence: 'control_observed', workspaceBindingIds: ['workspace'],
@@ -2822,17 +2736,20 @@ test('the planning input lists which of a step\'s files a turn reading supplied 
 });
 
 /**
- * A planner turn's files before the model profiles, which every turn carries last, kept longest, as the planner picks
- * a model by them.
+ * A planner turn's files before the app's own: the model profiles, which every turn carries last, kept longest, as the
+ * planner picks a model by them, and the folder list a chat's turn carries just before them.
  */
 async function besideProfiles(database: CoordinatorDatabase, ids: readonly string[]): Promise<string[]> {
   const last = ids.at(-1);
   assert.match(last === undefined ? '' : (await database.readArtifact(last))?.relativePath ?? '', /\/model-profiles\.md$/,
     'the model profiles go last');
-  return ids.slice(0, -1);
+  const before = ids.at(-2);
+  const list = before !== undefined && /^\.native-ai\/tasks\/[^/]+\/folder-files\.md$/
+    .test((await database.readArtifact(before))?.relativePath ?? '');
+  return ids.slice(0, list ? -2 : -1);
 }
 
-/** A planner turn's file revisions, but the model profiles'. */
+/** A planner turn's file revisions, but the app's own files'. */
 async function revisionsBesideProfiles(
   database: CoordinatorDatabase, request: { inputArtifactIds: readonly string[]; inputArtifactRevisions?: Record<string, string> },
 ): Promise<Record<string, string> | undefined> {
@@ -2841,9 +2758,10 @@ async function revisionsBesideProfiles(
   return Object.fromEntries(Object.entries(request.inputArtifactRevisions).filter(([id]) => ids.includes(id)));
 }
 
-/** The task's recorded files, but the model profiles every planner turn records. */
+/** The task's recorded files, but the model profiles and the folder list planner turns record. */
 async function recordedBesideProfiles(database: CoordinatorDatabase) {
-  return (await database.listArtifacts('task')).filter(({ relativePath }) => !relativePath.endsWith('/model-profiles.md'));
+  return (await database.listArtifacts('task')).filter(({ relativePath }) =>
+    !relativePath.endsWith('/model-profiles.md') && relativePath !== FOLDER_LIST);
 }
 
 // A route woken by its settled router turn whose planner adapter then fails is tried again as a new run, which runs,

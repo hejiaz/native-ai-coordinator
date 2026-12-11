@@ -193,7 +193,8 @@ async function beforeTheSend(
     if (next?.kind === 'send') break;
     await coordinator.runUntilIdle({ maxOperations: 1 });
   }
-  const write = new DatabaseSync(database.databasePath);
+  // The broken state is one no coordinator path writes: a session may name a workspace that does not exist.
+  const write = new DatabaseSync(database.databasePath, { enableForeignKeyConstraints: false });
   write.exec(sql);
   write.close();
 }
@@ -209,7 +210,7 @@ for (const broken of ['no conversation', 'another workspace'] as const) {
     Object.assign(endpoint, { preflight: undefined });
     const task = await coordinator.createTask({ workspaceId: 'workspace-1', goal: 'Write the report.', agentFolder: '.' });
     await beforeTheSend(coordinator, database, broken === 'no conversation'
-      ? "UPDATE native_sessions SET native_locator=NULL, payload_json=json_set(payload_json, '$.nativeLocator', json('null'))"
+      ? "UPDATE native_sessions SET payload_json=json_set(payload_json, '$.nativeLocator', json('null'))"
       : "UPDATE native_sessions SET payload_json=json_set(payload_json, '$.workspaceBindingIds', json('[\"elsewhere\"]'))");
     await coordinator.runUntilIdle();
 

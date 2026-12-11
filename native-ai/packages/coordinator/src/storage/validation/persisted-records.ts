@@ -1,24 +1,26 @@
 import { AccountObservation, parse, type AccountObservationRecord } from '@native-ai/shared';
 
 import { parseStoredJson, plainObject, storedObject, type StoredRow } from './json.ts';
-import { assertNormalizedPayload, assertStoredIdentity } from './normalized-fields.ts';
 import { validateCanonicalRecord } from './records/canonical.ts';
 
 export { GRANT_COLUMNS, storedGrant, validateGrantRecord, type StoredGrantRow } from './grants.ts';
 export { parseStoredJson, storedObject, type StoredRow } from './json.ts';
-export { STORED_RECORD_TABLES } from './normalized-fields.ts';
+
+/** The tables whose rows are records; each generated column reads its row's record. */
+export const STORED_RECORD_TABLES: readonly string[] = Object.freeze([
+  'workspaces', 'account_bindings', 'subscription_accounts', 'job_templates', 'tasks', 'instructions',
+  'native_sessions', 'assignments', 'attempts', 'artifacts', 'outcomes', 'approvals', 'usage_records',
+  'subscription_resources', 'session_inputs', 'jobs', 'worktrees',
+]);
 
 /** A stored record as this build reads it: the open scan or this build's write already validated the row. */
 export function storedRecord<T>(payloadJson: string, table: string): T {
   return storedObject(payloadJson, table) as T;
 }
 
-/** The open scan's reading of a stored row, refused unless this build's schemas read its identity, columns and record. */
+/** The open scan's reading of a stored row, refused unless this build's schemas read its record. */
 export function validateStoredRecord(table: string, row: StoredRow): void {
-  const value = storedObject(row.payload_json, table);
-  assertStoredIdentity(table, value);
-  assertNormalizedPayload(table, value, row);
-  validateCanonicalRecord(table, value);
+  validateCanonicalRecord(table, storedObject(row.payload_json, table));
 }
 
 export function validateRecordForWrite(table: string, value: unknown): void {

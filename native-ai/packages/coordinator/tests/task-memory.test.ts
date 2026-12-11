@@ -13,6 +13,7 @@ import { type ModelNotes, type WorkerTurnRequest } from '@native-ai/shared';
 import { taskFolder } from '@native-ai/workspace';
 
 import { CoordinatorService, RouterTurnLostError, type CoordinatorRouter } from '../src/index.ts';
+import { writeFolderList, writeModelProfiles } from '../src/routing/task-memory.ts';
 import {
   askUserDecision, sendDecision, FakeClock, FakeEndpoint, finishDecision, policy, SequentialIds, TARGET, targets,
 } from './service-test-support.ts';
@@ -491,4 +492,24 @@ test('a link where task.md goes is replaced by the file, never written through',
   assert.equal(await readFile(join(workspaceDir, 'notes.md'), 'utf8'), 'the owner\'s notes\n');
   assert.equal((await lstat(join(folder, 'task.md'))).isFile(), true);
   assert.match(await readFile(join(folder, 'task.md'), 'utf8'), /: Write the weekly summary\.\n$/);
+});
+
+// The app's own files in the working folder are written by replacing the file, as task.md is: a link put at their path
+// could lead to the user's own file, which a write through it would overwrite.
+for (const [name, path, write] of [
+  ['folder list', '.native-ai/tasks/t/folder-files.md', (root: string, path: string) => writeFolderList(root,
+    { taskId: 'task', workspaceId: 'workspace' }, path)],
+  ['model profiles', '.native-ai/model-profiles.md', (root: string) => writeModelProfiles(root,
+    { taskId: 'task', workspaceId: 'workspace' }, '# Profiles\n')],
+] as const)
+test(`a link where the ${name} goes is replaced by the file, never written through`, async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'native-ai-own-file-link-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, 'notes.md'), 'the owner\'s notes\n');
+  await mkdir(join(root, path, '..'), { recursive: true });
+  await symlink(join(root, 'notes.md'), join(root, path));
+  const written = await write(root, path);
+  assert.equal(await readFile(join(root, 'notes.md'), 'utf8'), 'the owner\'s notes\n');
+  assert.equal((await lstat(join(root, path))).isFile(), true);
+  assert.equal(written.relativePath, path);
 });

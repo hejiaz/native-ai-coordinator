@@ -342,12 +342,9 @@ test('queued dispatch recovery executes only its exact approved confirmation ID'
   };
   const sqlite = new DatabaseSync(database.databasePath);
   sqlite.prepare(`
-    INSERT INTO approvals(approval_id, task_id, decision, payload_json, updated_at)
-    VALUES (?, ?, ?, ?, ?)
+    INSERT INTO approvals(approval_id, payload_json, updated_at) VALUES (?, ?, ?)
   `).run(
     historical.approvalId,
-    historical.taskId,
-    historical.decision,
     JSON.stringify(historical),
     historical.decidedAt ?? historical.createdAt,
   );

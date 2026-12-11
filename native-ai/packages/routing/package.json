@@ -1,6 +1,6 @@
 {
   "name": "@native-ai/routing",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Router briefs and planning guards. One native router chat per task gets a full brief once and deltas afterwards, picks the next action from the available options, and structural guards check the reply before anything is dispatched. It does not judge task correctness.",
   "type": "module",

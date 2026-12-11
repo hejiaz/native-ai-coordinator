@@ -131,8 +131,11 @@ export interface RouterInput {
    * reference leaves them out of a send to a session that does not reach the workspace folder.
    */
   notInlineArtifactIds?: readonly string[];
-  /** The user's own files in the folder by relative path, which a step is handed by naming one in its inputs. */
-  workspaceFiles?: readonly string[];
+  /**
+   * The task's folder list (in its task folder), naming what the folder holds at its top, which a planner that does not
+   * read the folder is attached. Any file in the folder is handed to a step by naming its path in its inputs.
+   */
+  folderListFile?: string;
   /**
    * The task's instructions file (task.md in its task folder), which renders the instructions above word for word: a
    * step that needs the user's own words is handed it by naming it in its inputs.

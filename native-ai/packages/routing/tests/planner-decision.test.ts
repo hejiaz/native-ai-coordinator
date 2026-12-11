@@ -219,9 +219,9 @@ test('a step the menu does not offer is refused with what the menu holds', () =>
   // A path comes from either section that lists files by path, so the refusal names each by its title; a file a step
   // wrote is handed on as that step's output.
   assert.throws(() => send({ to: OPTION_A, instruction: 'Go.', inputs: ['missing.md'] }, routerInput()),
-    (error: unknown) => error instanceof PlannerDecisionError && error.message === 'input "missing.md" is no file the ' +
-      'brief lists and no step; name a file path shown in the brief, a step such as step-1 for its output files, or #n for ' +
-      'step n of this decision');
+    (error: unknown) => error instanceof PlannerDecisionError && error.message === 'input "missing.md" is no file in ' +
+      'the folder or the brief and no step; name a file path in the folder or the brief, a step such as step-1 for its ' +
+      'output files, or #n for step n of this decision');
 });
 
 // A step is handed its inputs pinned at the revisions the brief showed, and only a ready file has a revision to hand in:

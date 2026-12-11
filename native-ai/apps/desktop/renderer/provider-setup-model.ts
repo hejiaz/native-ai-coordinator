@@ -12,10 +12,6 @@ export interface TermsDisclosureGroup {
   disclosures: TermsDisclosure[];
 }
 
-export const TERMS_DISCLOSURE_INTRO =
-  'One-time posture disclosure. You are automating your own paid accounts for personal, noncommercial use, and you ' +
-  'remain responsible for each account’s terms. This states each route’s posture once — it never gates a run.';
-
 /** Highest-tension first: honest disclosure surfaces the hardest routes rather than burying them. */
 const TERMS_DISCLOSURE_ORDER: readonly TermsDisclosureLabel[] = ['incompatible', 'ambiguous', 'compatible'];
 

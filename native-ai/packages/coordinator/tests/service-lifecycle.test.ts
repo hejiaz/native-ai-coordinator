@@ -351,7 +351,7 @@ test('a conversation taken by another session after planning is never attached, 
     const [task] = await database.listTasks();
     if (!taken && task && (await database.listAssignments(task.taskId)).length > 0) {
       taken = true;
-      await database.putSession('workspace-1', {
+      await database.putSession({
         sessionId: 'other-holder', controlRevision: 1, purpose: 'worker', requested: TARGET,
         nativeLocator: 'fake-session', observedModel: TARGET.key.modelId,
         observedEffort: TARGET.key.effortId, evidence: 'control_observed', workspaceBindingIds: ['workspace-1'],

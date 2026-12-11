@@ -95,14 +95,9 @@ export class ArtifactOutcomeRepository extends SessionCancellationRepository {
       for (const row of priorRows) this.setReadinessSync(row.artifact_id, row.payload_json, 'superseded', updatedAt);
     }
     this.database.prepare(`
-      INSERT INTO artifacts(artifact_id, task_id, assignment_id, workspace_id, readiness, revision_hash, payload_json, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(artifact_id) DO UPDATE SET readiness=excluded.readiness, revision_hash=excluded.revision_hash,
-        payload_json=excluded.payload_json, updated_at=excluded.updated_at
-    `).run(
-      artifact.artifactId, taskId, artifact.producerAssignmentId ?? null, workspaceId,
-      artifact.readiness, revisionHash ?? null, JSON.stringify(artifact), updatedAt,
-    );
+      INSERT INTO artifacts(artifact_id, task_id, payload_json, updated_at) VALUES (?, ?, ?, ?)
+      ON CONFLICT(artifact_id) DO UPDATE SET payload_json=excluded.payload_json, updated_at=excluded.updated_at
+    `).run(artifact.artifactId, taskId, JSON.stringify(artifact), updatedAt);
   }
 
   /**
@@ -187,8 +182,8 @@ export class ArtifactOutcomeRepository extends SessionCancellationRepository {
     const artifact = storedRecord<ArtifactRef>(payloadJson, 'artifacts');
     artifact.readiness = readiness;
     this.database.prepare(`
-      UPDATE artifacts SET readiness=?, payload_json=?, updated_at=? WHERE artifact_id=?
-    `).run(readiness, JSON.stringify(artifact), updatedAt, artifactId);
+      UPDATE artifacts SET payload_json=?, updated_at=? WHERE artifact_id=?
+    `).run(JSON.stringify(artifact), updatedAt, artifactId);
   }
 
   async recordOutcome(
@@ -238,12 +233,8 @@ export class ArtifactOutcomeRepository extends SessionCancellationRepository {
     validateRecordForWrite('outcomes', recordedOutcome);
     this.putAssignmentSync(assignment);
     this.database.prepare(`
-      INSERT INTO outcomes(outcome_id, assignment_id, attempt_id, instruction_revision, payload_json, observed_at)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(
-      recordedOutcome.outcomeId, recordedOutcome.assignmentId, recordedOutcome.attemptId,
-      recordedOutcome.instructionRevision, JSON.stringify(recordedOutcome), recordedOutcome.observedAt,
-    );
+      INSERT INTO outcomes(outcome_id, payload_json) VALUES (?, ?)
+    `).run(recordedOutcome.outcomeId, JSON.stringify(recordedOutcome));
     const { failureClassification: refused } = outcome;
     if (refused === 'safety_refusal' && task.instructionRevision === outcome.instructionRevision) {
       this.pauseHandledSync(task, `${refused}:${outcome.outcomeId}`, refused, {

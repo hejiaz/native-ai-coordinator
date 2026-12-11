@@ -28,16 +28,6 @@ export function sameStringSet(left: unknown, right: readonly string[]): boolean 
   return [...left].sort().every((value, index) => value === orderedRight[index]);
 }
 
-export function sameStringRecord(
-  left: Readonly<Record<string, string>>,
-  right: Readonly<Record<string, string>>,
-): boolean {
-  const leftKeys = Object.keys(left).sort();
-  const rightKeys = Object.keys(right).sort();
-  return leftKeys.length === rightKeys.length &&
-    leftKeys.every((key, index) => key === rightKeys[index] && left[key] === right[key]);
-}
-
 /** `text` ended as a sentence: with a full stop, unless it already ends in one, a question or an exclamation mark. */
 export function sentence(text: string): string {
   return /[.!?]$/.test(text) ? text : `${text}.`;

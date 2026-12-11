@@ -435,7 +435,7 @@ test('the example world draws each state as main records it: one decision at a t
   });
 });
 
-test('a stopping task says which seats it still waits for, in place of main\'s headline, and calls on no one',
+test('a stopping task says which seats it still waits for, and calls on no one',
   async () => {
     await stage('stopping', async (page) => {
       assert.equal(text(page.find('.task-header .state-line')),

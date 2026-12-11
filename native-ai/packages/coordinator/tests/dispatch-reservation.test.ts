@@ -58,7 +58,7 @@ async function openReservations(
     },
   });
   for (const suffix of ['a', 'b']) {
-    await database.putSession('workspace', {
+    await database.putSession({
       sessionId: `session-${suffix}`, controlRevision: 1, purpose: 'worker', requested: target(suffix),
       nativeLocator: `session-${suffix}`, observedModel: `model-${suffix}`,
       observedEffort: 'provider_default', evidence: 'control_observed', workspaceBindingIds: ['workspace'],

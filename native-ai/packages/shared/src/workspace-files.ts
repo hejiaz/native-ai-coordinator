@@ -1,41 +1,43 @@
-// The user's own files in a workspace folder: listed for the planner, and recorded at their exact bytes when the user
-// attaches one, a step is handed one by path, or a chat planner's turn carries one.
+// The user's own files in a workspace folder: the folder's top named for a planner that is sent it, without opening any
+// entry, and a file recorded at its exact bytes when the user attaches one or a step is handed one by path.
 
 import { promises as fs } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { relative, sep } from 'node:path';
 
 import { resolveContained } from './path.ts';
 import type { ReadyFileArtifactRef } from './records/artifact.ts';
 import { openRegularFile, RefusedFileError, sha256, sha256Handle } from './util.ts';
 
-/** The most folder files the planner is shown; a folder with more is listed up to this many. */
-export const MAX_LISTED_WORKSPACE_FILES = 200;
-const MAX_LISTED_DEPTH = 4;
+/** The most entries the folder list names; a folder whose top holds more is said to. */
+const MAX_LISTED_TOP_ENTRIES = 1_000;
 const MAX_RELATIVE_PATH_LENGTH = 4_096;
-/** Folders that hold tools' state rather than the user's work. */
-const UNLISTED_FOLDERS = new Set(['node_modules', '__pycache__']);
 
 /**
- * The user's files in `root`, as relative paths in a stable order: regular files reached through no link, never a
- * hidden entry (the app's `.native-ai`, `.git`) or a tool's folder, at most MAX_LISTED_WORKSPACE_FILES of them.
+ * The folder list a planner is sent, as Markdown: what `root` holds at its top, by name, a folder with a trailing slash,
+ * never a hidden entry (the app's `.native-ai`, `.git`) or a link. One directory read gives each entry's kind, so no entry
+ * is opened or stat'ed: in a synced folder reading an online-only file downloads it. The read stops past
+ * MAX_LISTED_TOP_ENTRIES, and the list says the top holds more.
  */
-export async function listWorkspaceFiles(root: string): Promise<string[]> {
-  const files: string[] = [];
-  const walk = async (folder: string, depth: number): Promise<void> => {
-    const entries = await fs.readdir(join(root, folder), { withFileTypes: true }).catch(() => []);
-    entries.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
-    for (const entry of entries) {
-      if (files.length >= MAX_LISTED_WORKSPACE_FILES) return;
-      if (entry.name.startsWith('.')) continue;
-      const path = folder ? `${folder}/${entry.name}` : entry.name;
-      if (entry.isFile()) files.push(path);
-      else if (entry.isDirectory() && depth < MAX_LISTED_DEPTH && !UNLISTED_FOLDERS.has(entry.name)) {
-        await walk(path, depth + 1);
-      }
-    }
-  };
-  await walk('', 1);
-  return files;
+export async function folderTopText(root: string): Promise<string> {
+  const names: string[] = [];
+  let more = false;
+  // The folder's iterator closes it when the loop ends, however it ends.
+  for await (const entry of await fs.opendir(root)) {
+    if (entry.name.startsWith('.') || !(entry.isFile() || entry.isDirectory())) continue;
+    if (names.length >= MAX_LISTED_TOP_ENTRIES) { more = true; break; }
+    names.push(entry.isDirectory() ? `${entry.name}/` : entry.name);
+  }
+  names.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+  return [
+    '# The top of this task\'s folder',
+    '',
+    'What the folder holds at its top, a folder marked with a trailing /. A step is handed any file in the folder, inside ' +
+      'a folder too, by naming its path in its inputs.',
+    '',
+    ...names.length === 0 ? ['The folder holds nothing at its top.'] : names.map((name) => `- ${name}`),
+    ...more ? ['', 'The folder\'s top holds more than this list names.'] : [],
+    '',
+  ].join('\n');
 }
 
 /**

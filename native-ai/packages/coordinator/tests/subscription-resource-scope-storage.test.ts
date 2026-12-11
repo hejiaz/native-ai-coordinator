@@ -104,8 +104,8 @@ test('stored resource scope forgery cannot cross native binding boundaries', asy
   const forged = { ...evidence, quotaScopeId: 'unconfirmed' };
   const raw = new DatabaseSync(join(userDataDir, 'coordinator.sqlite'));
   try {
-    raw.prepare('UPDATE subscription_resources SET quota_scope_id=?, payload_json=? WHERE resource_id=?')
-      .run(forged.quotaScopeId, JSON.stringify(forged), first.resourceId);
+    raw.prepare('UPDATE subscription_resources SET payload_json=? WHERE resource_id=?')
+      .run(JSON.stringify(forged), first.resourceId);
   } finally { raw.close(); }
   await assert.rejects(database.listSubscriptionResources(), /scope|subscription|association/i);
   await assert.rejects(database.readSubscriptionResource(first.resourceId), /scope|subscription|association/i);

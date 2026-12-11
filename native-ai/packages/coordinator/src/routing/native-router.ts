@@ -16,7 +16,7 @@ import {
   AdapterOperationError, browserTurn, fitsBrowserTurn, resolveReadyFileInput, resolveReadyFileInputs,
   type ArtifactResolver,
 } from '@native-ai/endpoint';
-import { PENDING_NATIVE_LOCATOR, recordWorkspaceFile, RefusedFileError, sameSurfaceKey } from '@native-ai/shared';
+import { PENDING_NATIVE_LOCATOR, RefusedFileError, sameSurfaceKey } from '@native-ai/shared';
 import type { ModelNotes, NativeSessionRecord, ReadyFileArtifactRef, TaskRecord } from '@native-ai/shared';
 import {
   inlinesAlone, receivedEarlier, SNAPSHOT_MAX_ARTIFACTS, SnapshotInputLimitError, WorkspaceBoundaryError,
@@ -33,7 +33,7 @@ import { newSession, routerTurnRequest } from '../runtime/session-open.ts';
 import { receivedInputRevisions } from '../runtime/session-surface.ts';
 import { profiledTargets } from './eligibility-context.ts';
 import { selectRouterTarget } from './planner-target.ts';
-import { writeModelProfiles } from './task-memory.ts';
+import { writeFolderList, writeModelProfiles } from './task-memory.ts';
 
 type RouterOpen = Extract<OpenSessionPayload, { purpose: 'router' }>;
 
@@ -152,9 +152,10 @@ export class DurableNativeRouter implements CoordinatorRouter {
     const { notes } = await this.database.readModelNotes();
     const write = await this.briefWriter(context.taskId, session, notes);
     const briefInput = plannerBriefInput(input);
-    // Every turn carries the model profiles last, so a turn too large for all its files keeps them longest; a chat that
-    // received them at these bytes holds them, and its turn does not send them again. The folder's tasks share the file,
-    // so it is written from the folder's accounts, never this task's options.
+    // Every turn carries the model profiles last (a chat's turn the folder list just before them), so a turn too large
+    // for all its files keeps them longest; a chat that received them at these bytes holds them, and its turn does not
+    // send them again. The folder's tasks share the file, so it is written from the folder's accounts, never this task's
+    // options.
     const profiles = await writeModelProfiles(workspace.rootPath, task,
       modelProfiles(profiledTargets(targets, policy.policy, workspace), notes));
     // A planner that reaches the workspace to read it reads the folder itself, so its turn pins every current reply its
@@ -182,12 +183,17 @@ export class DurableNativeRouter implements CoordinatorRouter {
       for (const file of plannerTurnFiles(input, { attached: false })) if (await sentAs(recorded, file)) files.push(file);
       await this.database.putArtifact(task.taskId, profiles, at);
       payload = payloadFor([...files, profiles]);
-    } else payload = await this.attachedPayload(task, workspace.rootPath, input, profiles, payloadFor, at);
+    } else {
+      // A chat is sent the folder's top as one list, written for this turn, never the folder's files themselves.
+      const list = input.folderListFile === undefined ? []
+        : [await writeFolderList(workspace.rootPath, task, input.folderListFile)];
+      payload = await this.attachedPayload(task, workspace.rootPath, input, [...list, profiles], payloadFor, at);
+    }
     await this.database.queueRouterOpen(context.routingRunId, {
       queueItemId: `${this.instanceId}:${this.nextId('open-router')}`, taskId: context.taskId, kind: 'open_session',
       urgency: 60, availableAt: at, leaseOwner: null, leaseExpiresAt: null, state: 'ready', payload,
       createdAt: at, updatedAt: at,
-    }, chat ? undefined : { workspaceId: context.workspaceId, session });
+    }, chat ? undefined : session);
     throw new RouterTurnPendingError();
   }
 
@@ -216,42 +222,42 @@ export class DurableNativeRouter implements CoordinatorRouter {
   }
 
   /**
-   * The open of a turn whose planner takes its files attached, as a chat does: it carries the user's folder files and
-   * each current outcome's files that the snapshot transport attaches, while its text and attachments, briefed for them
-   * as if the chat held none yet, fit one browser turn. Files go from the front of the list, so the folder files go first and then
-   * the oldest outcome's, and the newest outcome's files are kept longer, its reply going before the files its step
-   * wrote; the model profiles (`profiles`) go last, kept longest, as the planner picks a model by them. A folder file left out is listed by its path under FILES, and a file a step wrote is still named on the
-   * step's result line by its path, without "attached"; a reply left out is named nowhere, its result
-   * line saying only that the step replied. A recorded file, a selected required file or a step's, is carried only
-   * while its send takes it at its pinned revision (sentAs); once its file changed, went or can no longer be read as a
-   * regular file, it is left out as any file the turn does not carry, so the planner can still decide: a required file
-   * named by its path, a file a step wrote by its path on its step's result line, and a reply only as replied. The
-   * folder files the turn carries are recorded as the task's at `at`, so its send resolves them.
+   * The open of a turn whose planner takes its files attached, as a chat does: it carries the files the user picked for
+   * the task and each current outcome's files that the snapshot transport attaches, while its text and attachments,
+   * briefed for them as if the chat held none yet, fit one browser turn. No other folder file is carried: the task's folder
+   * list, attached, names what the folder holds at its top, and a step is handed any of its files by naming its path in
+   * its inputs. Files go from the front of the list, so the picked files go first and then the oldest outcome's, and the newest outcome's files are kept
+   * longer, its reply going before the files its step wrote; the app's own files (`own`: the folder list, then the model
+   * profiles) go last, the profiles kept longest, as the planner picks a model by them. A picked file left out is listed by its path
+   * under OTHER FILES, a file a step wrote is still named
+   * on the step's result line by its path, without "attached", and a reply left out is named nowhere, its result line
+   * saying only that the step replied. A recorded file is carried only while its send takes it at its pinned revision
+   * (sentAs); once its file changed, went or can no longer be read as a regular file, it is left out as any file the
+   * turn does not carry, so the planner can still decide. The app's own files are recorded as the task's at `at` once
+   * the turn carries them, so its send resolves them.
    */
   private async attachedPayload(
     task: TaskRecord,
     workspaceRoot: string,
     input: RouterInput,
-    profiles: ReadyFileArtifactRef,
+    own: readonly ReadyFileArtifactRef[],
     payloadFor: (files: readonly ReadyFileArtifactRef[]) => RouterOpen,
     at: string,
   ): Promise<RouterOpen> {
-    const folderFiles = await userFolderFiles(task, workspaceRoot, input);
-    // The profiles are read where they were written until a turn carries them, as a folder file is.
-    const written = [...folderFiles, profiles];
     const recorded = artifactSourceResolver(this.database, task.workspaceId);
-    // A folder file is recorded only once a turn carries it; until then it is read where it was recorded from.
+    // The app's own files are read where they were written until a turn carries them.
     const resolve: ArtifactResolver = async (artifactId) => {
-      const file = written.find((candidate) => candidate.artifactId === artifactId);
-      return file ? { artifact: file, sourceRoot: workspaceRoot } : recorded(artifactId);
+      const written = own.find((file) => file.artifactId === artifactId);
+      return written ? { artifact: written, sourceRoot: workspaceRoot } : recorded(artifactId);
     };
     let files: ReadyFileArtifactRef[] = [];
-    for (const file of plannerTurnFiles(input, { attached: true, folderFiles })) {
-      // The folder files were read as they were recorded; any other file goes only as its send takes it.
-      const located = folderFiles.includes(file) ? undefined : await sentAs(recorded, file);
-      if (located ? await inlinesAlone(located) : folderFiles.includes(file)) files.push(file);
+    for (const file of plannerTurnFiles(input, { attached: true })) {
+      const located = await sentAs(recorded, file);
+      if (located && await inlinesAlone(located)) files.push(file);
     }
-    files.push(profiles);
+    // The app's own files are bounded below one file's carry bound: the folder list names at most 1,000 entries and the
+    // profiles hold the notes' bounded documents.
+    files.push(...own);
     // No turn carries more files than one snapshot takes, so the loop starts from the newest that many.
     files = files.slice(-SNAPSHOT_MAX_ARTIFACTS);
     let payload = payloadFor(files);
@@ -259,7 +265,7 @@ export class DurableNativeRouter implements CoordinatorRouter {
       files = files.slice(1);
       payload = payloadFor(files);
     }
-    for (const file of written) if (files.includes(file)) await this.database.putArtifact(task.taskId, file, at);
+    for (const file of own) if (files.includes(file)) await this.database.putArtifact(task.taskId, file, at);
     return payload;
   }
 
@@ -294,38 +300,6 @@ export function plannerBriefInput(input: RouterInput): RouterInput {
     ...input,
     capacityNow: { ...input.capacityNow, availableTaskTurns: Math.max(0, input.capacityNow.availableTaskTurns - 1) },
   };
-}
-
-/**
- * The folder files that are the user's own, each recorded at the bytes it holds whenever it is handed on (to a step a
- * decision names it for, or on a planner turn that carries it): every file the folder inventory lists but one another
- * source produced (a step's file, a transferred file) or the task requires at its recorded identity and revision.
- */
-export function userFolderPaths(input: RouterInput): string[] {
-  const others = new Set(input.artifacts.flatMap(({ artifactId, producerAttemptId, relativePath }) =>
-    producerAttemptId !== undefined || input.taskConstraints?.requiredArtifactIds?.includes(artifactId)
-      ? [relativePath] : []));
-  return (input.workspaceFiles ?? []).filter((path) => !others.has(path));
-}
-
-/**
- * The user's own files in the task's folder (userFolderPaths) that the snapshot transport attaches, each recorded at the
- * bytes it holds now. A file that cannot be read as a regular file now (unreadableNow) stays listed by path: one the
- * folder's writers remove, replace or change while it is read, or one this process may not read, such as one whose
- * name has a backslash or a leading drive letter. Any other error is the route's.
- */
-async function userFolderFiles(task: TaskRecord, root: string, input: RouterInput): Promise<ReadyFileArtifactRef[]> {
-  const files: ReadyFileArtifactRef[] = [];
-  for (const path of userFolderPaths(input)) {
-    const file = await inlinesAlone({ sourceRoot: root, relativePath: path })
-      .then((inlined) => inlined ? recordWorkspaceFile(root, task.workspaceId, task.taskId, path) : undefined)
-      .catch((error: unknown) => {
-        if (unreadableNow(error)) return undefined;
-        throw error;
-      });
-    if (file) files.push(file);
-  }
-  return files;
 }
 
 /**

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Native AI Coordinator Bridge",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmDPGGtUUy+aZqlcRjrocTPs6ui6oUMUyweXaSFnxEVDpyvvGCB9DKiEp0Q55kcAy/vfSR7/mSQDQnPtHcXfzGptRXNunnQUugRf+oD70R39OYCKu9WJYflDRtT/2m0dd1ditPssEHGjpSN9FrlglcdE/sG1l1m+J6rb3akSVDeTEWapim94SGUW3lTkVcJccD22y4I6UMeCeOiFz7keeqpDrgGnnhtMBw/0VhvUyY3FpfFSdldGfVeh+N4R1EJED8ulzfdX9EErcpNez7j2WmMOdhi4CQ9DWHaDB8SYpx9iognTUAvzV1n1NA3NM8nrqFWNwZaxgCikHK2dAyqm5SwIDAQAB",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Authenticated, exact-target bridge between Native AI Coordinator and supported subscription surfaces.",
   "permissions": ["alarms", "background", "debugger", "downloads", "nativeMessaging", "scripting", "storage", "system.display", "tabs"],
   "host_permissions": [

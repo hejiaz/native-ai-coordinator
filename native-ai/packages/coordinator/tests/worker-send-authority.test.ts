@@ -271,7 +271,7 @@ test('a turn takes its lease only in a ready session', async (t) => {
   await assert.rejects(() => reserve('b'), /session is closed, not ready for a turn/);
   assert.equal(await database.readActiveTurn('session-b'), null);
 
-  await database.putSession('workspace', {
+  await database.putSession({
     ...(await database.readSession('session-a'))!, sessionId: 'session-c', nativeLocator: 'session-c',
     state: 'disconnected',
   });

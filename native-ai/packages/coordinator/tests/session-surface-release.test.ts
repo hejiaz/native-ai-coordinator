@@ -135,7 +135,7 @@ test('a worker attach that supersedes an idle router chat on its conversation re
   plannerOnItsOwnSurface(configured, attachOnly);
   const { database, endpoint, state, runTask } = await releasing(t, attachOnly, finishing, configured);
   // A router chat that names no task: it holds the conversation only until it is needed.
-  await database.putSession('workspace-1', {
+  await database.putSession({
     sessionId: 'idle-router', controlRevision: 1, purpose: 'router', requested: TARGET,
     nativeLocator: 'fake-session', observedModel: TARGET.key.modelId,
     observedEffort: TARGET.key.effortId, evidence: 'control_observed', workspaceBindingIds: ['workspace-1'],
@@ -403,7 +403,7 @@ test('a close still owed when its session reopens for a task that has not ended 
 
 test('an open that claims an idle router chat\'s conversation releases that chat, on create and on reopen', async (t) => {
   const { database, endpoint, service, state, runTask } = await releasing(t);
-  const idleRouter = (sessionId: string, nativeLocator: string) => database.putSession('workspace-1', {
+  const idleRouter = (sessionId: string, nativeLocator: string) => database.putSession({
     sessionId, controlRevision: 1, purpose: 'router', requested: TARGET, nativeLocator,
     observedModel: TARGET.key.modelId, observedEffort: TARGET.key.effortId, evidence: 'control_observed',
     workspaceBindingIds: ['workspace-1'], state: 'ready',
@@ -428,7 +428,7 @@ test('a closed session with no recorded conversation has nothing to reopen, so i
   const { database, endpoint, service, runTask } = await releasing(t);
   const worker = await runTask('First result');
   const closed = await service.closeSession(worker.sessionId, worker.updatedAt);
-  await database.putSession('workspace-1', {
+  await database.putSession({
     ...closed, sessionId: 'pending-chat', nativeLocator: PENDING_NATIVE_LOCATOR,
   });
 

@@ -270,7 +270,7 @@ async function reservedWorkerTurn(t: TestContext, models: AccountObservationReco
     { queueItemId: 'route', taskId: 'task', kind: 'route', urgency: 1, availableAt: AT, leaseOwner: null,
       leaseExpiresAt: null, state: 'done', payload: {}, createdAt: AT, updatedAt: AT },
   );
-  await database.putSession('workspace', {
+  await database.putSession({
     sessionId: 'session', controlRevision: 1, purpose: 'worker', requested: target,
     nativeLocator: 'session', observedModel: null, observedEffort: null, evidence: 'control_observed',
     workspaceBindingIds: ['workspace'], state: 'ready', controllerInstanceId: 'controller',

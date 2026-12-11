@@ -149,7 +149,8 @@ export interface Scene {
   /** What the stop recorded, on a stopped task. */
   stop?: { at: string; queuedStepsCancelled: number };
   phase: ReadResults['task']['progress']['summary']['phase'];
-  headline: string;
+  /** Why a paused task paused. */
+  pauseText?: string;
   budget?: { remaining: number; limit: number };
   planner: TeamActivity;
   /** When the planner's turn began, while it plans. */
@@ -267,7 +268,7 @@ export function sceneTask(scene: Scene, attention: TaskSummary['attention']): Re
       taskId: scene.taskId,
       nativeTurnBudget: scene.budget ?? { remaining: 8, limit: 12 },
       summary: {
-        phase: scene.phase, headline: scene.headline, activeAssignments: active,
+        phase: scene.phase, ...scene.pauseText ? { pauseText: scene.pauseText } : {}, activeAssignments: active,
         queuedAssignments: scene.waiting?.length ?? 0,
         connectivity: 'current', updatedAt: at('09:30'),
       },

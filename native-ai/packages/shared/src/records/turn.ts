@@ -1,6 +1,5 @@
 import { sameStringSet } from '../value.ts';
 import { exactly, int, list, map, oneOf, record, revisionMap, text, texts, timestamp, v } from '../schema.ts';
-import type { ArtifactReadiness } from './artifact.ts';
 
 const requestBase = {
   version: exactly(1),
@@ -132,8 +131,6 @@ export const nativeTurnFields = {
   preparedAt: timestamp(),
   /** Durable marker committed immediately before exactly one transport invocation. */
   sendStartedAt: v.optional(timestamp()),
-  /** Rollback data compatibility: unissued markers only; committed research intent remains unreadable. */
-  nativeRunStart: v.optional(v.null_()),
   submittedAt: v.optional(timestamp()),
   /** When the turn was first read acknowledged, stamped by the one write that first made its delivery so. */
   acknowledgedAt: v.optional(timestamp()),
@@ -198,8 +195,4 @@ export function isTurnTerminal(state: AttemptState | NativeTurnState): boolean {
 /** Nobody knows how the turn came out: whether it reached the product, or how it ended. */
 export function isOutcomeUnknown(state: AttemptState): boolean {
   return state.delivery === 'unknown' || state.turn === 'unknown';
-}
-
-export function isArtifactReady(state: AttemptState | ArtifactState | ArtifactReadiness): boolean {
-  return (typeof state === 'string' ? state : state.artifact) === 'ready';
 }

@@ -33,6 +33,15 @@
 .answer-reply :is(ul, ol) { margin: 6px 0 0; padding-left: 20px; }
 .answer-reply pre { margin: 8px 0 0; padding: 8px 10px; overflow-x: auto; background: var(--sunken);
   border-radius: var(--r-sm); font-size: var(--fs-sm); }
+:is(.answer-reply, .markdown-preview) blockquote { margin: 6px 0 0; padding-left: 10px; color: var(--ink-2);
+  border-left: 2px solid var(--line-2); }
+:is(.answer-reply, .markdown-preview) table { margin: 8px 0 0; border-collapse: collapse; font-size: var(--fs-sm);
+  display: block; max-width: 100%; overflow-x: auto; }
+:is(.answer-reply, .markdown-preview) :is(th, td) { padding: 3px 8px; border: 1px solid var(--line-2); text-align: left; }
+:is(.answer-reply, .markdown-preview) .align-right { text-align: right; }
+:is(.answer-reply, .markdown-preview) .align-center { text-align: center; }
+:is(.answer-reply, .markdown-preview) th { font-weight: 500; background: var(--sunken); }
+:is(.answer-reply, .markdown-preview) hr { margin: 10px 0 0; border: 0; border-top: 1px solid var(--line-2); }
 .answer-reply + .link-button { margin-top: 4px; font-size: var(--fs-sm); }
 .answer-label { margin: 8px 0 0; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 500; }
 .answer-limitations { margin: 6px 0 0; padding-left: 18px; color: var(--ink-2); font-size: var(--fs-sm); }

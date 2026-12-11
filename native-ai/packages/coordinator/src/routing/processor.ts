@@ -1,6 +1,6 @@
 import { catalogEntryForTarget } from '@native-ai/policy';
 import { parseExecutableAction } from '@native-ai/routing';
-import { listWorkspaceFiles, type TaskRecord } from '@native-ai/shared';
+import type { TaskRecord } from '@native-ai/shared';
 
 import {
   holdsTurnLease, ROUTERS_OUT_OF_USAGE, TURN_BUDGET_EXHAUSTED, type QueueItemRecord, type RoutingRunRecord,
@@ -107,9 +107,14 @@ export class RoutingProcessor extends CoordinatorProcessorBase {
     const frontierIndex = typeof item.payload.frontierIndex === 'number' ? item.payload.frontierIndex : 0;
     const frontierCount = typeof item.payload.frontierCount === 'number' ? item.payload.frontierCount : 0;
     const recoveredRoutingRunId = typeof item.payload.routingRunId === 'string' ? item.payload.routingRunId : null;
+    // A route item is one of three kinds: a fresh ask of the planner, a step the planner already decided (a planned
+    // frontier step or a confirmed dispatch), or a run recovered after a restart. Each check below names the kind it
+    // is for.
+    const decidedStep = hasPlannedAction || Boolean(confirmedDispatchId);
+    const freshAsk = !recoveredRoutingRunId && !decidedStep;
     if (task.state !== 'active' && !recoveredRoutingRunId) return false;
     // A route that acts on a decided step asks no planner; its step's own lease decides when it starts.
-    if (!recoveredRoutingRunId && !confirmedDispatchId && !hasPlannedAction && await this.turnLeaseRefused('router')) {
+    if (freshAsk && await this.turnLeaseRefused('router')) {
       // Waiting for a native turn is not a routing run: a long turn elsewhere must not add one every second. Nor is
       // its brief written while it waits, so it sees what the turn it waited for returned.
       return this.waitForTurn(item);
@@ -138,7 +143,7 @@ export class RoutingProcessor extends CoordinatorProcessorBase {
       });
       // Another run of the task is open. Its pending events carry any new fact, but a decided action has no other
       // carrier, so it waits for that run instead of being dropped.
-      if (!begun) return hasPlannedAction || confirmedDispatchId ? this.waitForTurn(item) : false;
+      if (!begun) return decidedStep ? this.waitForTurn(item) : false;
       routedEventIds = routingEventIds(begun.payload);
     }
     // A planned step that is not its frontier's last leaves routing again to the last.
@@ -152,7 +157,7 @@ export class RoutingProcessor extends CoordinatorProcessorBase {
       // route that releases deferred steps acts on no decided step: it is judged under the latest policy, as a route
       // that asks the planner is, and its release first compares the deferring decision's policy with the latest (the
       // decision resolver); each step it releases then routes as a planned step of that decision.
-      const decided = hasPlannedAction || confirmedDispatchId
+      const decided = decidedStep
         ? await this.database.readRoutingRun(requireString(item.payload.parentDecisionId, 'deciding run'))
         : null;
       const [
@@ -201,7 +206,7 @@ export class RoutingProcessor extends CoordinatorProcessorBase {
         now: this.clock.now(),
       });
       // A decided step, planned or approved, acts only on the instruction of the run that decided it.
-      if ((hasPlannedAction || confirmedDispatchId) && decided?.inputRevision !== task.instructionRevision) {
+      if (decidedStep && decided?.inputRevision !== task.instructionRevision) {
         const step = hasPlannedAction
           ? parseExecutableAction(item.payload.plannedAction).actionId
           : (await this.database.listDispatchConfirmations(taskId))
@@ -215,12 +220,12 @@ export class RoutingProcessor extends CoordinatorProcessorBase {
       }
       // A route that would ask the planner reads whether its task has a turn left before it spends one on a planner
       // turn. A decided step's turn's lease says whether it has, as for every turn, and keeps the step for Resume.
-      if (!recoveredRoutingRunId && !confirmedDispatchId && !hasPlannedAction && task.remainingTurnBudget < 1) {
+      if (freshAsk && task.remainingTurnBudget < 1) {
         await this.refuse(run, { kind: 'budget', reason: TURN_BUDGET_EXHAUSTED, record: { wait: 'budget exhausted' } });
         return false;
       }
       // One refresh per route: evidence that still reads stale right after it must not loop the refresh.
-      if (!recoveredRoutingRunId && !confirmedDispatchId && !hasPlannedAction &&
+      if (freshAsk &&
         item.payload.reason !== 'resource_refreshed') {
         const entries = targets.map(({ entry }) => entry);
         const refreshable = uniqueTargets([...resourceEligibleTargets, ...routerEligible]).filter((target) =>
@@ -256,13 +261,13 @@ export class RoutingProcessor extends CoordinatorProcessorBase {
           return false;
         }
       }
-      const spent = !recoveredRoutingRunId && !confirmedDispatchId && !hasPlannedAction
+      const spent = freshAsk
         ? spentPlannerChats(routingRuns) : null;
       if (spent) {
         await this.refuse(run, { kind: 'unserved', reason: spent, record: { wait: spent } });
         return false;
       }
-      if (!recoveredRoutingRunId && !confirmedDispatchId && !hasPlannedAction && routerShortfall) {
+      if (freshAsk && routerShortfall) {
         if (routerShortfall.kind === 'conversation_in_use') {
           // Another task's turn or worker frees the conversation without waking this task, so check back.
           await this.database.finishRouting(
@@ -284,7 +289,7 @@ export class RoutingProcessor extends CoordinatorProcessorBase {
         });
         return false;
       }
-      if (!recoveredRoutingRunId && !confirmedDispatchId && !hasPlannedAction) {
+      if (freshAsk) {
         const { available, unavailable } = availableOptions(
           routerEligible,
           workspaceResourceRecords, effectivePlanningPreferences.allowance, this.clock.now(),
@@ -322,7 +327,6 @@ export class RoutingProcessor extends CoordinatorProcessorBase {
         activeTurns,
         outcomes,
         artifacts,
-        workspaceFiles: await listWorkspaceFiles(workspace.rootPath),
         events,
         jobs,
         routingRuns,

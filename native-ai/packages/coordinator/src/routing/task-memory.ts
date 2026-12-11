@@ -2,12 +2,12 @@
 // carried out that carries one owns. task.md and plan.md in the task's folder render them, and nothing reads them back.
 
 import { lstat, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import { isPlannerDecision, isPlanStale, type PlannerDecision, type PlannerPlan } from '@native-ai/routing';
 import {
-  atomicWrite, canonicalDirectory, datedInstructions, MODEL_PROFILES_PATH, recordWorkspaceFile, resolveContained,
-  TASK_MEMORY_FILES,
+  atomicWrite, canonicalDirectory, datedInstructions, folderTopText, MODEL_PROFILES_PATH, recordWorkspaceFile,
+  resolveContained, TASK_MEMORY_FILES,
   type InstructionRecord, type ReadyFileArtifactRef, type TaskRecord,
 } from '@native-ai/shared';
 import { ensureAppFolder, taskFolder } from '@native-ai/workspace';
@@ -93,10 +93,31 @@ export async function writeModelProfiles(
 ): Promise<ReadyFileArtifactRef> {
   const root = await canonicalDirectory(workingFolder, 'working folder');
   await ensureAppFolder(root);
-  const path = await resolveContained(root, MODEL_PROFILES_PATH);
-  if (!path) throw new Error('model profiles: a link leads out of the working folder');
-  await writeChanged(path, text);
+  await writeChanged(await containedFilePath(root, MODEL_PROFILES_PATH, 'model profiles'), text);
   return recordWorkspaceFile(root, task.workspaceId, task.taskId, MODEL_PROFILES_PATH);
+}
+
+/**
+ * Writes the task's folder list at `listPath` (in the task's folder, where planning names it), what the folder holds at
+ * its top, and records it for `task` at the bytes it holds, so a turn over an unchanged folder carries the same file.
+ */
+export async function writeFolderList(
+  workingFolder: string, task: Pick<TaskRecord, 'taskId' | 'workspaceId'>, listPath: string,
+): Promise<ReadyFileArtifactRef> {
+  const root = await canonicalDirectory(workingFolder, 'working folder');
+  await ensureAppFolder(root);
+  await writeChanged(await containedFilePath(root, listPath, 'folder list'), await folderTopText(root));
+  return recordWorkspaceFile(root, task.workspaceId, task.taskId, listPath);
+}
+
+/**
+ * Where the app's file `relativePath` goes in `root`: its folder resolved inside `root`, never through a link out of it,
+ * and the file's own name, so writeChanged replaces a link there rather than writing through it.
+ */
+async function containedFilePath(root: string, relativePath: string, label: string): Promise<string> {
+  const folder = await resolveContained(root, dirname(relativePath));
+  if (!folder) throw new Error(`${label}: a link leads out of the working folder`);
+  return join(folder, basename(relativePath));
 }
 
 /** The task's folder in `workingFolder`, inside the app folder, never through a link out of it. */

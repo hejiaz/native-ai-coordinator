@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { manifestAccountGroup } from '@native-ai/endpoint';
-import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -74,9 +74,10 @@ test('a task requiring a workspace file another task attached plans with that fi
   assert.deepEqual(attempt?.request.inputArtifactIds, [input.artifactId]);
 });
 
-// A step's inputs are not only files some step wrote: a file the user left in the folder is listed for the planner,
-// which can hand it to a step, even one sent to a surface with no folder.
-test('a file the user left in the folder is listed for the planner and handed to a step that names it', async (t) => {
+// A step's inputs are not only files some step wrote: any file the user left in the folder, however deep, is the
+// planner's to hand to a step by its path, even one sent to a surface with no folder. The path is checked against the
+// folder when the step names it, so no list bounds what can be named.
+test('a file the user left in the folder, however deep, is handed to a step that names it', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'native-ai-folder-input-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const workspaceDir = join(root, 'workspace');
@@ -85,6 +86,8 @@ test('a file the user left in the folder is listed for the planner and handed to
   await writeFile(join(workspaceDir, 'my-notes.md'), 'representation means the population code\n');
   await writeFile(join(workspaceDir, 'quotes', 'a.txt'), 'quote A\n');
   await writeFile(join(workspaceDir, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+  await mkdir(join(workspaceDir, 'archive', '2024', 'q1', 'drafts', 'old'), { recursive: true });
+  await writeFile(join(workspaceDir, 'archive', '2024', 'q1', 'drafts', 'old', 'far.md'), 'a far draft\n');
   const database = await openCoordinatorDatabase({ userDataDir: join(root, 'user-data') });
   t.after(() => database.close());
   await database.savePolicy(policy(), 0);
@@ -96,7 +99,8 @@ test('a file the user left in the folder is listed for the planner and handed to
     router: { decide: async (input) => {
       briefs.push(input);
       return briefs.length === 1
-        ? { kind: 'send', steps: [{ to: optionTo(input, TARGET.targetId), instruction: 'read the notes', inputs: ['my-notes.md'] }] }
+        ? { kind: 'send', steps: [{ to: optionTo(input, TARGET.targetId), instruction: 'read the notes',
+          inputs: ['my-notes.md', 'archive/2024/q1/drafts/old/far.md'] }] }
         : askUserDecision('Anything else?');
     } },
     clock: new FakeClock(), ids: new SequentialIds(), instanceId: 'folder-input',
@@ -108,16 +112,74 @@ test('a file the user left in the folder is listed for the planner and handed to
   const task = await service.createTask({ workspaceId: 'workspace-1', goal: 'Read my-notes.md', agentFolder: '.' });
   await service.runUntilIdle();
 
-  // The planner is shown the user's files, not the folder's hidden ones or the app's own.
-  assert.deepEqual(briefs[0]?.workspaceFiles, ['my-notes.md', 'quotes/a.txt']);
+  assert.match(briefs[0]?.folderListFile ?? '', /^\.native-ai\/tasks\/\d{4}-\d\d-\d\d-[0-9a-f]{8}\/folder-files\.md$/,
+    'the folder list is one file in the task\'s folder');
   const [attempt] = await database.listAttempts(task.taskId);
-  assert.equal(attempt?.request.inputArtifactIds.length, 1, 'the named file is handed in');
-  const notes = (await database.listArtifacts(task.taskId))
-    .find(({ artifactId }) => artifactId === attempt!.request.inputArtifactIds[0]);
+  assert.equal(attempt?.request.inputArtifactIds.length, 2, 'both named files are handed in');
+  const handed = await database.listArtifacts(task.taskId);
+  assert.deepEqual(attempt!.request.inputArtifactIds.map((id) => handed.find(({ artifactId }) => artifactId === id)
+    ?.relativePath), ['my-notes.md', 'archive/2024/q1/drafts/old/far.md']);
+  const notes = handed.find(({ artifactId }) => artifactId === attempt!.request.inputArtifactIds[0]);
   assert.equal(notes?.relativePath, 'my-notes.md');
   assert.equal(notes?.provenance, 'user_supplied');
   assert.equal(notes?.revisionHash, await sha256File(join(workspaceDir, 'my-notes.md')),
     'at the bytes it had when the step was sent');
+});
+
+// A path is checked against the folder when a step names it: one naming no file there is refused with what may be
+// named, and a link or a folder is refused as no file to hand in, so the planner decides again with the reason. A hidden
+// file or the app's own folder is never the user's file to hand in, and a file named by another spelling than its own
+// path is refused naming that path; none of them is recorded.
+const ANOTHER_TASKS_FILE = '.native-ai/tasks/2026-01-01-other/plan.md';
+for (const [name, input, reason] of [
+  ['no file', 'missing.md', /^input "missing\.md" is no file in the folder or the brief and no step; /],
+  ['a link', 'link.md', /^folder file link\.md could not be handed in: /],
+  ['a folder', 'quotes', /^folder file quotes could not be handed in: /],
+  ['a hidden file', '.env', /^input "\.env" is no file in the folder or the brief and no step; /],
+  ['another task\'s file', ANOTHER_TASKS_FILE, /^input "\.native-ai\/tasks\/2026-01-01-other\/plan\.md" is no file in /],
+  ['a file by a dotted path', './notes.md', /^input "\.\/notes\.md" is no file in the folder or the brief and no step; /],
+  ['a file in other letter case', 'NOTES.md', /^input "NOTES\.md" is the folder file notes\.md; name it by that path$/],
+] as const)
+test(`a step naming ${name} in the folder is refused when the decision is made, saying why`, async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'native-ai-folder-refusal-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const workspaceDir = join(root, 'workspace');
+  await mkdir(join(workspaceDir, 'quotes'), { recursive: true });
+  await writeFile(join(root, 'outside.md'), 'not the folder\'s\n');
+  await symlink(join(root, 'outside.md'), join(workspaceDir, 'link.md'));
+  await writeFile(join(workspaceDir, 'notes.md'), 'the user\'s notes\n');
+  await writeFile(join(workspaceDir, '.env'), 'TOKEN=secret\n');
+  await mkdir(join(workspaceDir, ANOTHER_TASKS_FILE, '..'), { recursive: true });
+  await writeFile(join(workspaceDir, ANOTHER_TASKS_FILE), 'another task\'s plan\n');
+  const database = await openCoordinatorDatabase({ userDataDir: join(root, 'user-data') });
+  t.after(() => database.close());
+  await database.savePolicy(policy(), 0);
+  offerTargets(database, targets());
+  const briefs: RouterInput[] = [];
+  const service = new CoordinatorService({
+    database,
+    endpointResolver: { resolve: async () => new FakeEndpoint() },
+    router: { decide: async (routed) => {
+      briefs.push(routed);
+      return briefs.length === 1
+        ? { kind: 'send', steps: [{ to: optionTo(routed, TARGET.targetId), instruction: 'read it', inputs: [input] }] }
+        : askUserDecision('Anything else?');
+    } },
+    clock: new FakeClock(), ids: new SequentialIds(), instanceId: `folder-refusal-${name}`,
+  });
+  await service.start();
+  await service.addWorkspace({
+    workspaceId: 'workspace-1', rootPath: workspaceDir, displayName: 'Test', accountParticipation: [{ accountBindingId: 'fake-account', accountGroupId: 'account' }],
+  });
+  const task = await service.createTask({ workspaceId: 'workspace-1', goal: 'Read it', agentFolder: '.' });
+  await service.runUntilIdle();
+
+  const [refused] = await database.listRoutingRuns(task.taskId);
+  assert.match(String(refused?.payload.rejected), reason);
+  assert.deepEqual(await database.listAttempts(task.taskId), [], 'no step is sent');
+  assert.ok(briefs.length >= 2, 'the planner decides again');
+  assert.deepEqual((await database.listArtifacts(task.taskId)).filter(({ relativePath }) =>
+    ['notes.md', '.env', ANOTHER_TASKS_FILE].includes(relativePath)), [], 'and the file is not recorded');
 });
 
 // A worker is sent its step alone; a step that needs the user's own words is handed the task's instructions file,
@@ -153,7 +215,6 @@ test('the task\'s instructions file is named for the planner and handed to a ste
 
   const path = briefs[0]?.instructionsFile;
   assert.match(path ?? '', /^\.native-ai\/tasks\/[^/]+\/task\.md$/);
-  assert.ok(!briefs[0]!.workspaceFiles?.includes(path!), 'not listed among the user\'s folder files');
   const [attempt] = await database.listAttempts(task.taskId);
   assert.equal(attempt?.request.inputArtifactIds.length, 1, 'the named file is handed in');
   const file = (await database.listArtifacts(task.taskId))
@@ -453,7 +514,7 @@ test('a refresh pinned to one provider\'s mode is offered neither another provid
       accountParticipation: [{ accountBindingId: 'fake-account', accountGroupId: 'account' }, { accountBindingId: SEARCH.key.accountBindingId,
       accountGroupId: manifestAccountGroup(SEARCH.key.providerId, SEARCH.key.nativeModeId).id }, { accountBindingId: 'other-account', accountGroupId: 'account' }],
     });
-    await database.putSession('workspace-1', {
+    await database.putSession({
       sessionId: 'other-chat', controlRevision: 1, purpose: 'worker', requested: otherTarget,
       nativeLocator: 'other-thread', observedModel: 'model', observedEffort: 'provider_default',
       evidence: 'control_observed', workspaceBindingIds: ['workspace-1'], state: 'ready',

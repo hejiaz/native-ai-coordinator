@@ -39,14 +39,8 @@ export class TaskStateRepository extends ConfigurationRepository {
     validateRecordForWrite('tasks', task);
     return this.write(() => {
       this.database.prepare(`
-        INSERT INTO tasks(task_id, workspace_id, state, instruction_revision, policy_revision,
-          remaining_turn_budget, planning_preference_revision, control_revision, payload_json, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        task.taskId, task.workspaceId, task.state, task.instructionRevision, task.policyRevision,
-        task.remainingTurnBudget, task.planningPreferenceRevision, task.controlRevision,
-        JSON.stringify(task), task.createdAt, task.updatedAt,
-      );
+        INSERT INTO tasks(task_id, payload_json) VALUES (?, ?)
+      `).run(task.taskId, JSON.stringify(task));
       this.insertInstruction(instruction);
       this.insertEvent(event);
       this.insertQueueItem(routeItem);
@@ -92,12 +86,8 @@ export class TaskStateRepository extends ConfigurationRepository {
   }
 
   /**
-   * Releases every turn of task `taskId` that was prepared and never began its send, except an Ask's, whose send may go
-   * to a paused task's chat: it reached no product, so it ends failed with `reason`, which frees its lease (its slot,
-   * pool place and seat), and its send is dropped. Its step or routing run is left waiting on the open it came from,
-   * queued again, so Resume reserves a new turn in the same chat through the one lease rule (acquireTurnLeaseSync). A
-   * turn whose send began may have reached the product, keeps its lease and is read on. A pause and a new instruction
-   * release by this one rule; the instruction then drops what waits.
+   * Releases a task's prepared turns that never began sending (except an Ask's): they fail, free their lease and drop
+   * their send, and their step or run waits on its open queued again. A turn whose send began keeps its lease.
    */
   protected releaseUnsentTurnsSync(taskId: string, reason: string, at: string): void {
     const unsent = (this.database.prepare(`
@@ -216,11 +206,9 @@ export class TaskStateRepository extends ConfigurationRepository {
   /** Refuses `input` unless its task may still give it to the exact session, at the session revision it names. */
   private assertSessionInputAuthoritySync(task: TaskRecord, input: SessionInputRecord): void {
     const session = this.readSessionSync(input.sessionId);
-    if (task.state === 'stopped' || !session ||
-        this.latestAssignmentTaskIdSync(input.sessionId) !== task.taskId ||
-        !session.workspaceBindingIds.includes(task.workspaceId) || !isNativeSessionUsable(session.state) ||
-        session.controlRevision !== input.expectedSessionRevision ||
-        session.controllerInstanceId !== input.expectedControllerInstanceId) {
+    if (!session || this.sessionInputRejectionSync(task, session, input) !== null ||
+        !session.workspaceBindingIds.includes(task.workspaceId) ||
+        session.controlRevision !== input.expectedSessionRevision) {
       throw new RevisionConflictError('session input requires the exact assigned session authority');
     }
   }
@@ -238,11 +226,9 @@ export class TaskStateRepository extends ConfigurationRepository {
   }
 
   /**
-   * Prepares a queued Ask or queued input as its own native turn, with the request composed from it, once its exact
-   * session is free and it is the session's oldest queued input: the turn takes a worker lease in its session's
-   * capacity pool and a turn of its task's budget, and its send is queued, all in one commit. The queued turn lifecycle
-   * sends, observes and collects it; its send checks its authority. `controllerInstanceId` is the instance preparing it
-   * (see `passInputToHolderSync`).
+   * Prepares a queued Ask or input as its own turn once its session is free and it is the oldest input there: lease,
+   * budget turn and queued send in one commit. `controllerInstanceId` is the preparing instance
+   * (passInputToHolderSync).
    */
   async prepareSessionInputTurn(
     turn: SessionInputTurnRecord,
@@ -315,16 +301,23 @@ export class TaskStateRepository extends ConfigurationRepository {
   }
 
   /**
-   * Why the turn of an Ask or queued input may not be sent in its exact session now, or null: its task must not have
-   * ended, and the session must still be this task's, usable, and under the controller the input was given to. A
-   * session's workspace is fixed when it is made, and checked where its adapter is resolved. A newer instruction fails
-   * the turn while it is unsent (appendInstructionSync), and a failed turn is never sent.
+   * Why an Ask or input turn may not be sent in its session now, or null: its task has not ended and the session is
+   * still this task's, usable and under the controller it was given to.
    */
   protected sessionInputTurnRejectionSync(turn: SessionInputTurnRecord): string | null {
     // The turn's row references its task and session, so both exist.
-    const input = this.readSessionInputSync(turn.attemptId)!;
-    const task = this.readTaskSync(turn.taskId)!;
-    const session = this.readSessionSync(turn.sessionId)!;
+    return this.sessionInputRejectionSync(
+      this.readTaskSync(turn.taskId)!, this.readSessionSync(turn.sessionId)!, this.readSessionInputSync(turn.attemptId)!,
+    );
+  }
+
+  /**
+   * The rules an Ask or queued input must meet both when it is recorded and when its send begins: its task has not
+   * stopped, and its session is still this task's, usable and under the controller the input was given to.
+   */
+  private sessionInputRejectionSync(
+    task: TaskRecord, session: NativeSessionRecord, input: SessionInputRecord,
+  ): string | null {
     if (task.state === 'stopped') return 'its task is stopped';
     if (this.latestAssignmentTaskIdSync(input.sessionId) !== input.taskId) return 'its session now serves another task';
     if (session.controllerInstanceId !== input.expectedControllerInstanceId) {
@@ -414,10 +407,9 @@ export class TaskStateRepository extends ConfigurationRepository {
       this.putAssignmentSync(assignment);
     }
     this.database.prepare(`
-      UPDATE session_inputs SET state='superseded',
-        payload_json=json_set(payload_json, '$.state', 'superseded', '$.updatedAt', ?), updated_at=?
+      UPDATE session_inputs SET payload_json=json_set(payload_json, '$.state', 'superseded', '$.updatedAt', ?)
       WHERE task_id=? AND state='queued'
-    `).run(task.updatedAt, task.updatedAt, task.taskId);
+    `).run(task.updatedAt, task.taskId);
     this.database.prepare(`
       UPDATE queue_items SET state='done', updated_at=?
       WHERE task_id=? AND kind IN ('route','open_session','send') AND state='ready'
@@ -467,10 +459,9 @@ export class TaskStateRepository extends ConfigurationRepository {
         this.endRoutingRunSync(routingRunId, 'stale', { reason: 'task is stopped' }, stoppedAt);
       }
       this.database.prepare(`
-        UPDATE session_inputs SET state='cancelled',
-          payload_json=json_set(payload_json, '$.state', 'cancelled', '$.updatedAt', ?), updated_at=?
+        UPDATE session_inputs SET payload_json=json_set(payload_json, '$.state', 'cancelled', '$.updatedAt', ?)
         WHERE task_id=? AND state='queued'
-      `).run(stoppedAt, stoppedAt, stopped.taskId);
+      `).run(stoppedAt, stopped.taskId);
       const attempts = this.database.prepare(`
         SELECT payload_json FROM attempts
         WHERE task_id=? AND ${HOLDS_TURN_LEASE}
@@ -537,25 +528,17 @@ export class TaskStateRepository extends ConfigurationRepository {
   }
 
   private insertSessionInputSync(input: SessionInputRecord): void {
-    if (!input.inputId.trim() || !input.taskId.trim() || !input.sessionId.trim() || !input.content.trim()) {
-      throw new Error('session input requires durable identity and nonempty content');
-    }
     validateRecordForWrite('session_inputs', input);
     this.database.prepare(`
-      INSERT INTO session_inputs(
-        input_id, task_id, session_id, mode, expected_session_revision, state, payload_json, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      input.inputId, input.taskId, input.sessionId, input.mode, input.expectedSessionRevision, input.state,
-      JSON.stringify(input), input.createdAt, input.updatedAt,
-    );
+      INSERT INTO session_inputs(input_id, payload_json) VALUES (?, ?)
+    `).run(input.inputId, JSON.stringify(input));
   }
 
   private writeSessionInputSync(input: SessionInputRecord): void {
     validateRecordForWrite('session_inputs', input);
     const result = this.database.prepare(`
-      UPDATE session_inputs SET state=?, payload_json=?, updated_at=? WHERE input_id=?
-    `).run(input.state, JSON.stringify(input), input.updatedAt, input.inputId);
+      UPDATE session_inputs SET payload_json=? WHERE input_id=?
+    `).run(JSON.stringify(input), input.inputId);
     if (Number(result.changes) !== 1) throw new Error(`unknown session input: ${input.inputId}`);
   }
 

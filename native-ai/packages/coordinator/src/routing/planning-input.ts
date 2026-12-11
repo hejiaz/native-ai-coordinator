@@ -39,8 +39,6 @@ export interface PlanningInputOptions {
   activeTurns: readonly NativeTurnRecord[];
   outcomes: readonly OutcomeRecord[];
   artifacts: readonly ArtifactRef[];
-  /** The user's own files in the task's folder, by relative path. */
-  workspaceFiles: readonly string[];
   events: readonly EventRecord[];
   jobs: readonly JobRecord[];
   routingRuns: readonly RoutingRunRecord[];
@@ -169,8 +167,8 @@ export function buildPlanningInput(options: PlanningInputOptions): PlanningInput
       };
     }),
     artifacts: [...options.artifacts],
-    workspaceFiles: [...options.workspaceFiles],
     instructionsFile: `${taskFolder(options.task)}/${TASK_MEMORY_FILES.instructions}`,
+    folderListFile: `${taskFolder(options.task)}/${TASK_MEMORY_FILES.folderList}`,
     refused: pendingEvents.flatMap((event) => {
       const summary = refusalSummary(event, assignmentById, options.routingRuns);
       return summary === undefined ? [] : [{ id: event.eventId, summary }];

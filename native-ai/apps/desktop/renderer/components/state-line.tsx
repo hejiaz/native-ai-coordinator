@@ -1,7 +1,6 @@
 import React from 'react';
 
-import type { TaskSummary } from '../../shared/contracts.ts';
-import { taskWord, type StateClause, type StateLineModel } from '../state-line-model.ts';
+import type { StateClause, StateLineModel } from '../state-line-model.ts';
 
 type Link = NonNullable<StateClause['action']>;
 
@@ -49,8 +48,3 @@ export function StateLine({ line, links = true, onFollow = focusOnPage }: {
   </p>;
 }
 
-/** A task list row's one word, or nothing while the task simply works. */
-export function TaskWord({ summary }: { summary: TaskSummary }): React.JSX.Element | null {
-  const word = taskWord(summary);
-  return word ? <span className={`state-word tone-${word.tone}`}>{word.text}</span> : null;
-}

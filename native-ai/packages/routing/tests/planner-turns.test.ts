@@ -80,6 +80,19 @@ const ANSWERS = file('artifact:attempt-1:answers', `${TASK_FOLDER}/output-73ca67
   { producerAttemptId: 'attempt-1' });
 const TEXTS = new Map([[README.artifactId, README_TEXT], [REPLY.artifactId, REPLY_TEXT], [ANSWERS.artifactId, ANSWERS_TEXT]]);
 
+/** The task's folder list, as the router writes it for a chat planner from the folder's top. */
+const LIST_TEXT = [
+  '# The top of this task\'s folder',
+  '',
+  'What the folder holds at its top, a folder marked with a trailing /. A step is handed any file in the folder, inside ' +
+    'a folder too, by naming its path in its inputs.',
+  '',
+  '- README.md',
+  '',
+].join('\n');
+const LIST = file('artifact:user:folder-list', `${TASK_FOLDER}/folder-files.md`, LIST_TEXT, { provenance: 'user_supplied' });
+TEXTS.set(LIST.artifactId, LIST_TEXT);
+
 /** The task as its planner's first turn finds it: nothing sent yet. */
 function firstInput(): RouterInput {
   return {
@@ -98,7 +111,8 @@ function firstInput(): RouterInput {
       },
       [DEEPSEEK.targetId]: { reachesWorkspace: false, allowance: 'unknown', modeKind: 'chat' },
     },
-    activeSessions: [], steps: [], outcomeContext: [], artifacts: [], workspaceFiles: ['README.md'],
+    activeSessions: [], steps: [], outcomeContext: [], artifacts: [],
+    folderListFile: LIST.relativePath,
     planningPreferences: {
       maxConcurrentWorkers: 2, planner: null, preferredTargetIds: [], excludedTargetIds: [], maxNativeTurns: 20,
       allowance: { reservePercent: 10, unknownBehavior: 'allow_with_local_budget' },
@@ -190,11 +204,11 @@ const FIRST_TURN = [
   "WRITING A STEP",
   "A new session sees only your step and the files in its inputs, never this chat or the user's instructions. Continued sessions keep their history; parallel steps see no sibling work.",
   "Each step is typed as is into the chosen product's own chat, on the chosen model (with no model listed, the product's own choice). Write the request itself, never how to reach, open or set up the product.",
-  "Make it self-contained, as short labelled lines: goal, scope, interfaces, acceptance criteria, output form/path. Never retell an input or say where the reply goes; the harness sends both.",
+  "Make it self-contained, as short labelled lines: goal, scope, interfaces, acceptance criteria, output form, and a path only for a mode that works in the folder. Never retell an input or say where the reply goes; the harness sends both.",
   "For copy or interaction advice, give the audience, user goal and current interface, and have promises checked against actual behavior.",
   "",
   "DELIVERY",
-  "Before finish, judge from the steps' replies, not your own reading, whether the requested deliverable is ready; a doubt a step can settle is a next step. If results are only parts of one deliverable, send a native worker to integrate them with all relevant inputs and the required output form/path, unless a result already meets the goal or the user asks for separate outputs. Finish once the deliverable is ready; report as limitations every doubt no step settled.",
+  "Before finish, judge from the steps' replies, not your own reading, whether the requested deliverable is ready; a doubt a step can settle is a next step. If results are only parts of one deliverable, send a native worker to integrate them with all relevant inputs and the required output form (its path as save_as, or in its text for a mode that works in the folder), unless a result already meets the goal or the user asks for separate outputs. Finish once the deliverable is ready; report as limitations every doubt no step settled.",
   "Deliverables go in the task's working folder, the folder's top, as ordinary files; paths are from the workspace root. Only a mode that works in the folder writes a deliverable (named path, no save_as); other replies reach it by save_as or a finish naming them.",
   "",
   "REPLY",
@@ -207,7 +221,7 @@ const FIRST_TURN = [
   "- plan (optional): done, under way and next, as Markdown",
   "The harness checks each decision; refusals do not run, and your next brief says why. It waits for running steps before asking again, tells you of a blocked step at once, and asks the user after 2 sends to one option on this instruction without a successful reply.",
   "Examples:",
-  "{\"kind\": \"send\", \"steps\": [{\"to\": \"<option>\", \"instruction\": \"Part A\"}, {\"to\": \"<option>\", \"instruction\": \"Part B\"}, {\"to\": \"<option>\", \"instruction\": \"Integrate A and B into final report\", \"inputs\": [\"#1\", \"#2\"]}]}",
+  "{\"kind\": \"send\", \"steps\": [{\"to\": \"<option>\", \"instruction\": \"Part A\"}, {\"to\": \"<option>\", \"instruction\": \"Part B\"}, {\"to\": \"<option>\", \"instruction\": \"Integrate A and B into final report\", \"inputs\": [\"#1\", \"#2\"], \"save_as\": \"<path>\"}]}",
   "{\"kind\": \"ask\", \"question\": \"Audience?\"}",
   "{\"kind\": \"finish\", \"files\": [\"<path>\"], \"answer\": \"Done\"}",
   "",
@@ -224,10 +238,11 @@ const FIRST_TURN = [
   "TURNS LEFT: 13, your own turns included",
   "",
   "FILES (the user's, in the folder):",
-  "- README.md",
+  `- The folder's top is named in ${LIST.relativePath} (attached); a step is handed any file in the folder by naming its path in its inputs`,
   "",
   "Attached to this message:",
   "- README.md (attached)",
+  `- ${LIST.relativePath} (attached as folder-files.md)`,
   `- ${MODEL_PROFILES_PATH} (attached as model-profiles.md)`,
 ].join('\n');
 
@@ -279,7 +294,7 @@ const LATER_TURN = [
   "Use supplied inputs; delegate shell commands and file edits.",
   "",
   "DELIVERY",
-  "Before finish, judge from the steps' replies, not your own reading, whether the requested deliverable is ready; a doubt a step can settle is a next step. If results are only parts of one deliverable, send a native worker to integrate them with all relevant inputs and the required output form/path, unless a result already meets the goal or the user asks for separate outputs. Finish once the deliverable is ready; report as limitations every doubt no step settled.",
+  "Before finish, judge from the steps' replies, not your own reading, whether the requested deliverable is ready; a doubt a step can settle is a next step. If results are only parts of one deliverable, send a native worker to integrate them with all relevant inputs and the required output form (its path as save_as, or in its text for a mode that works in the folder), unless a result already meets the goal or the user asks for separate outputs. Finish once the deliverable is ready; report as limitations every doubt no step settled.",
   "Deliverables go in the task's working folder, the folder's top, as ordinary files; paths are from the workspace root. Only a mode that works in the folder writes a deliverable (named path, no save_as); other replies reach it by save_as or a finish naming them.",
   "",
   "RESULTS:",
@@ -296,21 +311,21 @@ const LATER_TURN = [
 ].join('\n');
 
 const firstBrief = (input = firstInput()) =>
-  renderFullBrief(input, NOTES, { files: [README, PROFILES], attached: true });
+  renderFullBrief(input, NOTES, { files: [README, LIST, PROFILES], attached: true });
 
-test('a chat planner\'s first turn is the guidance, the task, the options, the turns left, and the user\'s file and ' +
-  'the model profiles attached', async () => {
-  assert.deepEqual(await chatTurn(firstBrief(), [README, PROFILES]), { text: FIRST_TURN,
-    attached: [['README.md', README_TEXT], ['model-profiles.md', PROFILES_ATTACHED]] });
+test('a chat planner\'s first turn is the guidance, the task, the options, the turns left, and the user\'s file, ' +
+  'the folder list and the model profiles attached', async () => {
+  assert.deepEqual(await chatTurn(firstBrief(), [README, LIST, PROFILES]), { text: FIRST_TURN,
+    attached: [['README.md', README_TEXT], ['folder-files.md', LIST_TEXT], ['model-profiles.md', PROFILES_ATTACHED]] });
   assert.equal(PROFILES_ATTACHED, PROFILES_TEXT, 'the profiles are attached whole, as the router writes them');
 });
 
 test('a chat planner\'s later turn says what came back and what it may continue, and carries each new file once',
   async () => {
     // The profiles are carried again unchanged, and the chat, which holds them, is not handed them twice.
-    const carried = [README, REPLY, ANSWERS, PROFILES];
+    const carried = [README, REPLY, ANSWERS, LIST, PROFILES];
     const later = renderDelta(laterInput(), NOTES, firstBrief().snapshot, { files: carried, attached: true });
-    assert.deepEqual(await chatTurn(later, carried, [README, PROFILES]), { text: LATER_TURN,
+    assert.deepEqual(await chatTurn(later, carried, [README, LIST, PROFILES]), { text: LATER_TURN,
       attached: [['step-1-5c2fef7b.md', REPLY_TEXT], ['answers.md', ANSWERS_TEXT]] });
   });
 
@@ -332,7 +347,10 @@ test('each file a chat planner\'s later turn carries is named by the path a step
 test('a planner that reads the folder gets the user\'s files and each step\'s results as paths, none inline', () => {
   const first = renderFullBrief(firstInput(), NOTES, { files: [], attached: false });
   // The router carries the profiles to it too, by path; the title names the folder's one profile file either way.
-  assert.equal(folderTurn(first, []), FIRST_TURN.slice(0, FIRST_TURN.indexOf('\n\nAttached to this message:')));
+  // Its FILES names no list: it reads the folder itself.
+  const folderFiles = FIRST_TURN.slice(0, FIRST_TURN.indexOf('\n\nAttached to this message:')).replace(/\n- The folder's top .*$/,
+    '\n- In the folder you read; a step is handed any file in the folder by naming its path in its inputs');
+  assert.equal(folderTurn(first, []), folderFiles);
   // The turn pins the reply it hands on; the brief already names it by path, so the turn does not list it again.
   const later = renderDelta(laterInput(), NOTES, first.snapshot, { files: [REPLY], attached: false });
   assert.equal(folderTurn(later, [REPLY]), [
@@ -341,7 +359,7 @@ test('a planner that reads the folder gets the user\'s files and each step\'s re
     "Use supplied inputs; delegate shell commands and file edits.",
   "",
   "DELIVERY",
-    "Before finish, judge from the steps' replies, not your own reading, whether the requested deliverable is ready; a doubt a step can settle is a next step. If results are only parts of one deliverable, send a native worker to integrate them with all relevant inputs and the required output form/path, unless a result already meets the goal or the user asks for separate outputs. Finish once the deliverable is ready; report as limitations every doubt no step settled.",
+    "Before finish, judge from the steps' replies, not your own reading, whether the requested deliverable is ready; a doubt a step can settle is a next step. If results are only parts of one deliverable, send a native worker to integrate them with all relevant inputs and the required output form (its path as save_as, or in its text for a mode that works in the folder), unless a result already meets the goal or the user asks for separate outputs. Finish once the deliverable is ready; report as limitations every doubt no step settled.",
     "Deliverables go in the task's working folder, the folder's top, as ordinary files; paths are from the workspace root. Only a mode that works in the folder writes a deliverable (named path, no save_as); other replies reach it by save_as or a finish naming them.",
     "",
     'RESULTS:',

@@ -316,6 +316,6 @@ function inputArtifactIds(
   const artifact = input.artifacts.find((candidate) =>
     candidate.relativePath === reference && candidate.readiness !== 'superseded');
   if (artifact) return [artifact.artifactId];
-  throw new PlannerDecisionError(`input "${reference}" is no file the brief lists and no step; name a file path shown in ` +
-    'the brief, a step such as step-1 for its output files, or #n for step n of this decision');
+  throw new PlannerDecisionError(`input "${reference}" is no file in the folder or the brief and no step; name a file path ` +
+    'in the folder or the brief, a step such as step-1 for its output files, or #n for step n of this decision');
 }

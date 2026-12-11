@@ -14,8 +14,8 @@ import type {
   TaskRecord,
   WorkspaceRecord,
 } from '@native-ai/shared';
-import { isAssignmentFinished, isTurnTerminal, parse, sameSurfaceKey, workspacePermitsTarget } from '@native-ai/shared';
-import { isPlanStale, type ExecutableAction, type PlannerDecision, TargetEvidence } from '@native-ai/routing';
+import { isAssignmentFinished, isTurnTerminal, sameSurfaceKey, workspacePermitsTarget } from '@native-ai/shared';
+import { isPlanStale, type ExecutableAction, type PlannerDecision, type TargetEvidence } from '@native-ai/routing';
 
 import type { ReadResults } from '../../shared/contracts.ts';
 import { assignmentLifecycle, setLatestAttempt, type StepNotRun } from './attempt-projection-index.ts';
@@ -49,8 +49,7 @@ export async function taskPlanningProjection(
       .flatMap(({ payload }) => payload.released as ExecutableAction[] ?? []),
   ] : undefined;
   // A run that ended before its router was shown any options recorded none.
-  const evidence = latestRun?.payload.targets === undefined ? undefined
-    : parse(TargetEvidence, latestRun.payload.targets, 'routing run targets');
+  const evidence = latestRun ? await database.readRoutingTargets(latestRun.routingRunId) : undefined;
   const index = planningProjectionIndex(sessions, assignments, attempts, artifacts, evidence,
     stepsNotRun(runs, confirmations));
   const reconsideration = latestDecision && latestRun

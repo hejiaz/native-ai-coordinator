@@ -309,7 +309,8 @@ test('an option\'s line says whether it works in the folder, gets only supplied 
   assert.doesNotMatch(optionsOf(text), /every option|unless its line says/);
   assert.match(optionsOf(text), /\n {2}mode work, works in the folder: provider:a\/work\/model:a@high(\n|$)/);
   assert.ok(optionsOf(text).endsWith('\n  mode cowork, takes no file inputs: provider:b/cowork/model:b@high'), text);
-  assert.equal(section(text, 'OTHER FILES'), 'OTHER FILES:\n- inputs/brief.md');
+  // The user's own file, which the user did not pick, is the folder's: FILES says a step is handed it by its path.
+  assert.equal(section(text, 'OTHER FILES'), undefined);
 
   // A mode that does not reach the folder takes its inputs as text supplied to it.
   routed.operationSupportByTarget!['target:a'] = [...reads];
@@ -347,7 +348,7 @@ test('the full brief\'s guidance is its fixed text and its choosing lines are th
     "WRITING A STEP",
     "A new session sees only your step and the files in its inputs, never this chat or the user's instructions. Continued sessions keep their history; parallel steps see no sibling work.",
     "Each step is typed as is into the chosen product's own chat, on the chosen model (with no model listed, the product's own choice). Write the request itself, never how to reach, open or set up the product.",
-    "Make it self-contained, as short labelled lines: goal, scope, interfaces, acceptance criteria, output form/path. Never retell an input or say where the reply goes; the harness sends both.",
+    "Make it self-contained, as short labelled lines: goal, scope, interfaces, acceptance criteria, output form, and a path only for a mode that works in the folder. Never retell an input or say where the reply goes; the harness sends both.",
     "For copy or interaction advice, give the audience, user goal and current interface, and have promises checked against actual behavior.",
   ]);
   for (const rewritten of [
@@ -402,56 +403,62 @@ test('the TASK section names the task\'s instructions file once, as what a step 
   assert.doesNotMatch(renderFullBrief(input(), NOTES).text, /holds these instructions/, 'none without the file');
 });
 
-// A surface with no folder reads a user's file only when a step hands it over, so the brief lists the folder's files by
-// the paths a step's inputs name.
-test('the brief lists the user\'s own folder files, once, as what a step may be handed by path', () => {
-  const routed: RouterInput = { ...input(), workspaceFiles: ['my-notes.md', 'quotes/a.txt', 'working/result.md'] };
-  const full = renderFullBrief(routed, NOTES);
-  // working/result.md is in the folder, so it is named there; the step that wrote it names it by its path too.
-  assert.equal(section(full.text, 'FILES'), 'FILES (the user\'s, in the folder):\n- my-notes.md\n- quotes/a.txt\n' +
-    '- working/result.md');
-  assert.equal(section(full.text, 'OTHER FILES'), undefined);
-  assert.match(full.text, /inputs \(optional\): file paths, earlier steps' output files/);
-  const added = renderDelta({ ...routed, workspaceFiles: [...routed.workspaceFiles!, 'quotes/b.txt'] }, NOTES,
-    full.snapshot);
-  assert.equal(section(added.text, 'FILES'), 'FILES (the user\'s, in the folder):\n- my-notes.md\n- quotes/a.txt\n' +
-    '- working/result.md\n- quotes/b.txt', 'a changed section is shown whole');
-  assert.equal(section(renderFullBrief(input(), NOTES).text, 'FILES'), undefined, 'a folder with no file has no section');
+// What the folder holds is named in a file of its own, never in the brief, so a large folder does not crowd the turn: a
+// chat is attached the list of the folder's top, and a planner that reads the folder finds its files there. Any file in
+// the folder is named by its path, which is checked against the folder when a step names it.
+const LIST = '.native-ai/tasks/2026-09-20-task/folder-files.md';
+const listFile = (hash: string) => ({ artifactId: `artifact:list:${hash}`, relativePath: LIST, revisionHash: hash.repeat(64) });
+const HANDED = 'a step is handed any file in the folder by naming its path in its inputs';
+
+test('FILES says where the folder\'s top is named and that any file in the folder is named by its path', () => {
+  const routed: RouterInput = { ...input(), folderListFile: LIST };
+  const attached = renderFullBrief(routed, NOTES, { files: [listFile('a')], attached: true });
+  assert.equal(section(attached.text, 'FILES'),
+    `FILES (the user's, in the folder):\n- The folder's top is named in ${LIST} (attached); ${HANDED}`);
+  assert.equal(attached.headings['artifact:list:a'], LIST);
+  assert.equal(section(renderFullBrief(routed, NOTES, { files: [], attached: true }).text, 'FILES'),
+    `FILES (the user's, in the folder):\n- The folder's top is named in ${LIST}, which did not fit this turn; ${HANDED}`);
+  assert.equal(section(renderFullBrief(routed, NOTES, { files: [], attached: false }).text, 'FILES'),
+    `FILES (the user's, in the folder):\n- In the folder you read; ${HANDED}`);
+  assert.match(attached.text, /inputs \(optional\): file paths, earlier steps' output files/);
+  assert.equal(section(renderFullBrief(input(), NOTES).text, 'FILES'), undefined, 'no section without a folder list');
 });
 
-// Pinning README.md for a worker records it as an artifact, but the user's file stays where the folder inventory puts
-// it, whether or not it was recorded: in FILES, with no folder-removal notice and no line by its id, readiness and
-// revision. The fixture holds lines of that shape and the folder's files before and after the pin.
-test('pinning a user\'s file for a worker leaves it in FILES, with no folder-removal notice', async () => {
+// The list is attached again at each new revision; FILES is shown again to introduce it, and not while the chat holds it.
+test('a later turn shows FILES again when the folder list it attaches changed, and not while the chat holds it', () => {
+  const routed: RouterInput = { ...input(), folderListFile: LIST };
+  const full = renderFullBrief(routed, NOTES, { files: [listFile('a')], attached: true });
+  assert.equal(section(renderDelta(routed, NOTES, full.snapshot, { files: [listFile('a')], attached: true }).text, 'FILES'),
+    undefined);
+  const changed = renderDelta(routed, NOTES, full.snapshot, { files: [listFile('b')], attached: true });
+  assert.match(section(changed.text, 'FILES') ?? '', /- The folder's top is named in /);
+  assert.deepEqual(changed.headings, { 'artifact:list:b': LIST });
+  assert.match(renderDelta(input(), NOTES, full.snapshot).text, /\n\nFILES: none(\n|$)/);
+});
+
+// Pinning README.md for a worker records it as an artifact, but the user's file stays the folder's, never relisted in
+// OTHER FILES by its id, readiness and revision. The fixture holds lines of that shape and the folder's files before and
+// after the pin.
+test('pinning a user\'s file for a worker leaves it the folder\'s, with no folder-removal notice', async () => {
   const capture = JSON.parse(await readFile(new URL('./fixtures/file-promotion.json', import.meta.url), 'utf8'));
   assert.equal(capture.input.unchanged, true);
   assert.match(capture.artifactLine, /file README\.md readiness=ready revision=/);
   assert.match(capture.folderFilesSection, /no longer listed: README\.md/);
-  const before: RouterInput = { ...input(), workspaceFiles: Object.keys(capture.initialFilesSnapshot) };
+  const before: RouterInput = { ...input(), folderListFile: LIST };
   const full = renderFullBrief(before, NOTES);
   const artifact: ArtifactRef = {
     artifactId: capture.artifact.artifact_id, workspaceId: before.workspaceId,
     relativePath: capture.input.path, revisionHash: capture.artifact.revision_hash,
     readiness: 'ready', provenance: 'user_supplied', accessMethod: 'controller', sourceTimestamp: NOW,
   };
-  const next: RouterInput = {
-    ...before, workspaceFiles: [capture.input.path, ...Object.keys(capture.finalFilesSnapshot)],
-    artifacts: [...before.artifacts, artifact],
-  };
-  const delta = renderDelta(next, NOTES, full.snapshot);
-  assert.equal(section(delta.text, 'FILES'), 'FILES (the user\'s, in the folder):\n- README.md\n- answers.md',
-    'the unchanged file stays in the folder\'s section, shown whole with the new one');
-  assert.doesNotMatch(delta.text, /no longer listed|OTHER FILES/);
-  const again = renderFullBrief(next, NOTES).text;
-  assert.equal(again.split('README.md').length - 1, 1, 'a full brief names the recorded file once');
+  const delta = renderDelta({ ...before, artifacts: [...before.artifacts, artifact] }, NOTES, full.snapshot);
+  assert.doesNotMatch(delta.text, /no longer listed|OTHER FILES|README\.md|FILES/);
 });
 
-// A user's file a chat planner's turn carries stays where it was once it is recorded, never relisted by its artifact
-// id, readiness and full revision. Each file has one section: the folder's in FILES, a step's reply and written files
-// in its result, and only the ready files no other section names in OTHER FILES, by path. A file the turn attaches is
-// listed by its path all the same; the turn's list of attachments names it again under its heading.
-test('FILES lists every user file, recorded or not, and OTHER FILES only the ready files no other section names, ' +
-  'each attached file listed by its path', () => {
+// Each file has one section: the user's own folder files nowhere but the folder, a step's reply and written files in its result, and
+// only the ready files no other section names in OTHER FILES, by path, the folder list itself never among them.
+test('OTHER FILES lists only the ready files no other section names, never the folder list, each carried file ' +
+  'under its heading', () => {
   const file = (artifactId: string, relativePath: string, hash: string, rest: Partial<ArtifactRef> = {}): ArtifactRef => ({
     artifactId, workspaceId: 'workspace:one', relativePath, revisionHash: hash.repeat(64), readiness: 'ready',
     provenance: 'native_write', accessMethod: 'live', sourceTimestamp: NOW, ...rest,
@@ -462,49 +469,26 @@ test('FILES lists every user file, recorded or not, and OTHER FILES only the rea
   const readme = file('artifact:user:readme', 'README.md', 'd', { provenance: 'user_supplied', accessMethod: 'controller' });
   const old = file('artifact:old', 'working/old.md', 'e', { readiness: 'superseded' });
   const other = file('artifact:other', 'shared/notes.md', '1', { workspaceId: 'workspace:two' });
-  routed.workspaceFiles = ['README.md', 'notes.md'];
-  routed.artifacts = [written, reply, old, other];
+  const list = file('artifact:list', LIST, 'f', { provenance: 'user_supplied', accessMethod: 'controller' });
+  routed.folderListFile = LIST;
+  routed.artifacts = [written, reply, old, other, list];
   routed.outcomeContext = [{ ...routed.outcomeContext[0]!, artifactIds: [reply.artifactId, written.artifactId],
     replyArtifactId: reply.artifactId }];
-  const carried = { files: [readme as never, reply as never, written as never], attached: true };
+  const carried = { files: [readme as never, reply as never, written as never, list as never], attached: true };
 
-  // The first turn: README.md is not recorded yet, and the turn carries it.
   const first = renderFullBrief(routed, NOTES, carried);
-  assert.equal(section(first.text, 'FILES'), 'FILES (the user\'s, in the folder):\n- README.md\n- notes.md');
   assert.equal(section(first.text, 'OTHER FILES'), 'OTHER FILES:\n- shared/notes.md');
   // An attached file is not typed into the chat's text box, which turned a typed URL into a link, so the title is plain.
   assert.equal(section(first.text, 'RESULTS'), 'RESULTS:\n- step-1, provider:a/coding/model:a@high: replied and wrote ' +
     'working/result.md, both attached.');
   assert.deepEqual(first.headings, { 'artifact:user:readme': 'README.md', 'artifact:reply': `step-1's reply: ${reply.relativePath}`,
-    'artifact:one': 'working/result.md, written by step-1' });
+    'artifact:one': 'working/result.md, written by step-1', 'artifact:list': LIST });
   assert.doesNotMatch(first.text, /artifact:|readiness|working\/old\.md|revision/);
 
-  // Recorded since, it stays where it was, and a later turn says nothing of it while it is unchanged.
-  const next: RouterInput = { ...routed, artifacts: [written, reply, readme, old, other] };
+  // Recorded since, README.md stays the folder's, and a later turn says nothing of it while it is unchanged.
+  const next: RouterInput = { ...routed, artifacts: [written, reply, readme, old, other, list] };
   const delta = renderDelta(next, NOTES, first.snapshot, carried).text;
   assert.doesNotMatch(delta, /README\.md|FILES|no longer listed|RESULTS/);
-});
-
-test('a folder file absent from the next inventory leaves FILES shown whole without it', () => {
-  const before: RouterInput = { ...input(), workspaceFiles: ['README.md', 'answers.md'] };
-  const full = renderFullBrief(before, NOTES);
-  const delta = renderDelta({ ...before, workspaceFiles: ['answers.md'] }, NOTES, full.snapshot);
-  assert.equal(section(delta.text, 'FILES'), 'FILES (the user\'s, in the folder):\n- answers.md');
-  assert.match(renderDelta({ ...before, workspaceFiles: [] }, NOTES, full.snapshot).text, /\n\nFILES: none(\n|$)/);
-});
-
-// A user's file the turn attaches is listed by its path. Once its bytes change, the turn attaches the new revision and
-// FILES is shown again to introduce it; the unchanged file its chat holds is not introduced again.
-test('a later turn shows FILES again to introduce a new revision of a user\'s file it attaches', () => {
-  const routed: RouterInput = { ...input(), workspaceFiles: ['README.md'] };
-  const readme = (hash: string) => ({ attached: true, files: [
-    { artifactId: `artifact:user:${hash}`, relativePath: 'README.md', revisionHash: hash.repeat(64) }] });
-  const full = renderFullBrief(routed, NOTES, readme('a'));
-  assert.ok(full.text.endsWith('\n\nFILES (the user\'s, in the folder):\n- README.md'), full.text);
-  assert.equal(section(renderDelta(routed, NOTES, full.snapshot, readme('a')).text, 'FILES'), undefined);
-  const changed = renderDelta(routed, NOTES, full.snapshot, readme('b'));
-  assert.ok(changed.text.endsWith('\n\nFILES (the user\'s, in the folder):\n- README.md'), changed.text);
-  assert.deepEqual(changed.headings, { 'artifact:user:b': 'README.md' });
 });
 
 test('the brief asks for the decision in one fenced json code block, which the one JSON reader takes', () => {
@@ -645,8 +629,16 @@ test('a brief whose sections add up past 128 KiB is written whole, in full and a
   const routed = input();
   routed.instructions = Array.from({ length: 4 }, (_, index) =>
     ({ revision: index + 1, text: `instruction-${index + 1}:${'i'.repeat(9_000)}`, createdAt: NOW }));
-  routed.workspaceFiles = Array.from({ length: 200 }, (_, index) =>
-    `notes/${String(index).padStart(3, '0')}-${'p'.repeat(600)}.md`);
+  routed.artifacts = [...routed.artifacts, ...Array.from({ length: 64 }, (_, index): ArtifactRef => ({
+    artifactId: `artifact:note:${index}`, workspaceId: routed.workspaceId,
+    relativePath: `notes/${String(index).padStart(3, '0')}-${'p'.repeat(480)}.md`, revisionHash: 'a'.repeat(64),
+    readiness: 'ready', provenance: 'native_write', accessMethod: 'live', sourceTimestamp: NOW }))];
+  routed.unavailable = Array.from({ length: 32 }, (_, index) =>
+    ({ targetId: `target:gone-${index}`, key: target(`target:gone-${index}`, `provider:g${index}`, 'model:g').key,
+      reason: `signed out ${'r'.repeat(900)}`, until: null }));
+  routed.refused = Array.from({ length: 16 }, (_, index) => ({ id: `refused-${index}`, summary: 'q'.repeat(1_000) }));
+  routed.constraints = Array.from({ length: 64 }, (_, index) => `constraint ${index}: ${'c'.repeat(240)}`);
+  routed.jobResults = Array.from({ length: 12 }, (_, index) => ({ id: `job-${index}`, summary: 'j'.repeat(1_000) }));
   const briefs = [
     renderFullBrief(routed, NOTES).text,
     renderDelta(routed, NOTES, { version: 1, sections: {} }).text,
@@ -654,8 +646,8 @@ test('a brief whose sections add up past 128 KiB is written whole, in full and a
   ];
   for (const text of briefs) {
     assert.ok(Buffer.byteLength(text, 'utf8') > 128 * 1024, String(Buffer.byteLength(text, 'utf8')));
-    assert.match(text, /\n- notes\/199-p/, 'the last folder file is listed');
-    assert.match(text, /\n\nTURNS LEFT: 7, your own turns included\n\n/);
+    assert.match(text, /\n- notes\/063-p/, 'the last other file is listed');
+    assert.match(text, /\n\nTURNS LEFT: 7, your own turns included(\n\n|$)/);
   }
 });
 
@@ -794,7 +786,7 @@ test('a current result\'s reply whose file is superseded or found missing is not
     const routed = input();
     routed.outcomeContext = [{ ...routed.outcomeContext[0]!, replyArtifactId: 'artifact:one' }];
     routed.artifacts = [{ ...routed.artifacts[0]!, readiness }];
-    const files = plannerTurnFiles(routed, { attached: true, folderFiles: [] });
+    const files = plannerTurnFiles(routed, { attached: true });
     assert.deepEqual(files, [], `a ${readiness} reply file is not carried`);
     const { text } = renderFullBrief(routed, NOTES, { files, attached: true });
     assert.equal(section(text, 'RESULTS'), 'RESULTS:\n- step-1, provider:a/coding/model:a@high: replied.');
@@ -850,7 +842,7 @@ test('a result line says what the step did, with no lifecycle token, assignment 
   routed.artifacts = [...routed.artifacts, reply];
   routed.outcomeContext = [{ ...routed.outcomeContext[0]!, artifactIds: ['artifact:reply', 'artifact:one'],
     replyArtifactId: 'artifact:reply' }];
-  const files = plannerTurnFiles(routed, { attached: true, folderFiles: [] });
+  const files = plannerTurnFiles(routed, { attached: true });
   const line = (text: string) => text.split('\n').find((candidate) => candidate.startsWith('- step-1, '))!;
   assert.equal(line(renderFullBrief(routed, NOTES, { files, attached: true }).text),
     '- step-1, provider:a/coding/model:a@high: replied and wrote working/result.md, both attached.');
@@ -884,7 +876,7 @@ test('a result line says all of a step\'s files are attached when the turn carri
     file('artifact:two', 'working/out/b.md')];
   routed.outcomeContext = [{ ...routed.outcomeContext[0]!, artifactIds: ['artifact:reply', 'artifact:one', 'artifact:two'],
     replyArtifactId: 'artifact:reply' }];
-  const files = plannerTurnFiles(routed, { attached: true, folderFiles: [] });
+  const files = plannerTurnFiles(routed, { attached: true });
   assert.equal(section(renderFullBrief(routed, NOTES, { files, attached: true }).text, 'RESULTS'),
     'RESULTS:\n- step-1, provider:a/coding/model:a@high: replied and wrote working/out/a.md and working/out/b.md, all ' +
     'attached.');
@@ -909,7 +901,7 @@ test('a brief render reads each of the task\'s artifacts a bounded number of tim
     if (typeof key === 'string' && /^\d+$/.test(key)) reads += 1;
     return Reflect.get(target, key, receiver);
   } });
-  const files = plannerTurnFiles(routed, { attached: true, folderFiles: [] }).slice(-32);
+  const files = plannerTurnFiles(routed, { attached: true }).slice(-32);
   reads = 0;
   renderFullBrief(routed, NOTES, { files, attached: true });
   assert.ok(reads <= 10 * artifacts.length, `${reads} reads of ${artifacts.length} artifacts`);
@@ -932,7 +924,7 @@ test('a step that did not reply says only its state and failure class, and no co
 test('a later turn after an unchanged one says only the turns left, under the format reminder', () => {
   const full = renderFullBrief(input(), NOTES);
   const delta = renderDelta(input(), NOTES, full.snapshot);
-  assert.equal(delta.text, "UPDATE since your last brief. Reply as before: one pretty-printed JSON object in one ```json code block.\n\nUse supplied inputs; delegate shell commands and file edits.\n\nDELIVERY\nBefore finish, judge from the steps' replies, not your own reading, whether the requested deliverable is ready; a doubt a step can settle is a next step. If results are only parts of one deliverable, send a native worker to integrate them with all relevant inputs and the required output form/path, unless a result already meets the goal or the user asks for separate outputs. Finish once the deliverable is ready; report as limitations every doubt no step settled.\nDeliverables go in the task's working folder, the folder's top, as ordinary files; paths are from the workspace root. Only a mode that works in the folder writes a deliverable (named path, no save_as); other replies reach it by save_as or a finish naming them.\n\nTURNS LEFT: 7, your own turns included");
+  assert.equal(delta.text, "UPDATE since your last brief. Reply as before: one pretty-printed JSON object in one ```json code block.\n\nUse supplied inputs; delegate shell commands and file edits.\n\nDELIVERY\nBefore finish, judge from the steps' replies, not your own reading, whether the requested deliverable is ready; a doubt a step can settle is a next step. If results are only parts of one deliverable, send a native worker to integrate them with all relevant inputs and the required output form (its path as save_as, or in its text for a mode that works in the folder), unless a result already meets the goal or the user asks for separate outputs. Finish once the deliverable is ready; report as limitations every doubt no step settled.\nDeliverables go in the task's working folder, the folder's top, as ordinary files; paths are from the workspace root. Only a mode that works in the folder writes a deliverable (named path, no save_as); other replies reach it by save_as or a finish naming them.\n\nTURNS LEFT: 7, your own turns included");
   assert.deepEqual(delta.snapshot, full.snapshot, 'nothing new was shown');
 });
 
@@ -1103,12 +1095,28 @@ test('parallel parts of one requested deliverable prompt native integration befo
     assert.match(text, /Use supplied inputs; delegate shell commands and file edits/);
     assert.match(text, /parts of one deliverable/);
     assert.match(text, /send a native worker to integrate them/);
-    assert.match(text, /all relevant inputs and the required output form\/path/);
+    assert.match(text, /all relevant inputs and the required output form \(its path as save_as/);
     assert.match(text, /already meets the goal|requests separate outputs/);
     assert.match(text, /Finish once the deliverable is ready; report as limitations every doubt no step settled\./, 'every turn says when to finish');
   }
   const format = first.text.slice(first.text.indexOf('Examples:'));
   assert.match(format, /"inputs": \["#1", "#2"\]/, 'the example joins both parallel branches');
+});
+
+// A step's text carries an output path only for a mode that works in the folder; the reply's path is the step's
+// save_as field, which the REPLY example shows beside instruction.
+test("a step's reply path is its save_as field, not a labelled line of its instruction", () => {
+  const { text } = renderFullBrief(input(), NOTES);
+  const writing = text.split('\n').find((line) => line.startsWith('Make it self-contained'))!;
+  assert.doesNotMatch(writing, /output form\/path/, 'the labelled lines ask for no path of their own');
+  assert.match(writing, /output form, and a path only for a mode that works in the folder/);
+  const format = text.slice(text.indexOf('Examples:'));
+  assert.match(format, /"instruction": "Integrate A and B into final report", "inputs": \["#1", "#2"\], "save_as": "<path>"/);
+  for (const turn of [text, renderDelta(input(), NOTES, renderFullBrief(input(), NOTES).snapshot).text]) {
+    const delivery = turn.split('\n').find((line) => line.startsWith('Before finish'))!;
+    assert.doesNotMatch(delivery, /output form\/path/, 'every turn names the integrating step\'s path as its save_as');
+    assert.match(delivery, /the required output form \(its path as save_as, or in its text for a mode that works in the folder\)/);
+  }
 });
 
 test('delegation stays bounded and small related fixes stay together', () => {

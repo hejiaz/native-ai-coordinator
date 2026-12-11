@@ -96,7 +96,7 @@ async function reserveWorker(
   const assignmentId = `assignment-${name}`;
   const attemptId = `attempt-${name}`;
   if (!(await database.readSession(sessionId))) {
-    await database.putSession('workspace', {
+    await database.putSession({
       sessionId, controlRevision: 1, purpose: 'worker', requested, nativeLocator: sessionId, observedModel: 'model',
       observedEffort: 'provider_default', evidence: 'control_observed', workspaceBindingIds: ['workspace'],
       state: 'ready', controllerInstanceId: 'controller', updatedAt: AT,
@@ -156,7 +156,7 @@ test('while a browser turn generates, a turn in another browser session is lease
     nativeLocator: 'router-b', observedModel: 'model', observedEffort: 'provider_default', evidence: 'control_observed',
     workspaceBindingIds: ['workspace'], state: 'ready', controllerInstanceId: 'controller', updatedAt: AT,
   };
-  await database.putSession('workspace', plannerChat);
+  await database.putSession(plannerChat);
   const leased = async () => (await database.listActiveTurns()).map(({ attemptId }) => attemptId).sort();
 
   await reserveWorker(database, 'task', 'a', BROWSER_A);

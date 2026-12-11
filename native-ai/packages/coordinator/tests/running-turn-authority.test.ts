@@ -80,7 +80,7 @@ async function leasedOpen(t: TestContext, options: { targets?: DerivedTarget[] }
     controllerInstanceId: 'controller', updatedAt: AT,
   };
   const begin = () =>
-    database.beginSessionOpen('open-c', 'workspace', session, { ...assignment, sessionId: 'session-c' });
+    database.beginSessionOpen('open-c', session, { ...assignment, sessionId: 'session-c' });
   return { database, begin };
 }
 

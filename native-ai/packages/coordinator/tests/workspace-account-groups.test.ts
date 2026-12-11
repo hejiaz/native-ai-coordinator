@@ -68,7 +68,7 @@ test('removing Chat queues cancellation only for Chat turns and preserves Work o
   const both = await database.setWorkspaceAccountParticipation('workspace', [member('chat'), member('work')], revision, AT);
   for (const mode of ['chat', 'work'] as const) {
     const sessionId = `product-${mode}`;
-    await database.putSession('workspace', { sessionId, controlRevision: 1, purpose: 'worker', requested: target(mode),
+    await database.putSession({ sessionId, controlRevision: 1, purpose: 'worker', requested: target(mode),
       nativeLocator: sessionId, observedModel: 'model', observedEffort: 'provider_default', evidence: 'control_observed',
       workspaceBindingIds: ['workspace'], state: 'ready', controllerInstanceId: 'controller', updatedAt: AT });
     await database.putAssignment({ ...assignmentAuthority(mode), assignmentId: mode, taskId: 'task', sessionId,

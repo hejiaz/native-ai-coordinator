@@ -430,7 +430,7 @@ test('an Ask queued behind a busy session that a newer instruction superseded ne
   assert.equal(sessionInputSubmissions(endpoint), 0);
 });
 
-/** Rewrites the one stored session by the SQL `assignments` to its columns, as no coordinator path changes it. */
+/** Rewrites the one stored session by the SQL `assignments`, as no coordinator path changes it. */
 function rewriteSession(databasePath: string, assignments: string): void {
   const raw = new DatabaseSync(databasePath);
   raw.exec(`UPDATE native_sessions SET ${assignments}`);
@@ -471,7 +471,7 @@ test('an Ask refused at delivery names the check that refused it, and never reac
     },
     'its session is disconnected': async ({ database }) => {
       rewriteSession(database.databasePath,
-        "state='disconnected', payload_json=json_set(payload_json, '$.state', 'disconnected')");
+        "payload_json=json_set(payload_json, '$.state', 'disconnected')");
     },
   };
   for (const [reason, change] of Object.entries(changes)) {
@@ -629,6 +629,49 @@ test('an Ask whose observe proved it never reached the product fails with the re
   assert.equal(await database.readActiveTurn(first.session.sessionId), null);
   assert.deepEqual((await database.listEvents(first.task.taskId)).filter(({ type }) => type === 'operation_failed'), []);
 });
+
+// While its task is still active a worker turn proved unsent is tried again; an Ask's kind never is.
+test('an Ask in an active task whose observe proved it never reached the product fails, and is not tried again',
+  async (t) => {
+    const harness = await createHarness(t, 'ask-active-not-sent', 4);
+    const { database, endpoint, service } = harness;
+    const created = await service.createTask({ workspaceId: 'workspace-1', goal: 'first', agentFolder: '.' });
+    // Run until the worker's turn is collected and its session idle, before its task routes again.
+    let session: Awaited<ReturnType<typeof database.listSessions>>[number] | undefined;
+    for (let step = 0; step < 50; step++) {
+      await service.runUntilIdle({ maxOperations: 1 });
+      [session] = await database.listSessions('workspace-1');
+      const [turn] = session ? await database.listTurnsBySession(session.sessionId) : [];
+      if (turn?.state.turn === 'completed' && await database.readActiveTurn(session!.sessionId) === null) break;
+    }
+    assert.equal((await database.readTask(created.taskId))?.state, 'active');
+    const notSent = 'observe failed: the turn was not sent: the page never showed the turn by its deadline';
+    // The task plans a second step, so it is still active when the Ask is read.
+    harness.routeNext = (input) => sendDecision({
+      kind: 'create_assignment', targetId: TARGET.targetId, objective: 'Second step', artifactIds: [],
+    }, input);
+    endpoint.submitAsRunning = true;
+    const observe = endpoint.observe.bind(endpoint);
+    endpoint.observe = async (locator, turn) => {
+      if ((await database.readTurn(turn.attemptId))?.request.requestKind === 'session_input') {
+        throw new NativeTurnNotSentError(notSent);
+      }
+      return observe(locator, turn);
+    };
+    const question = await ask(harness, created.taskId, session!.sessionId);
+    for (let step = 0; step < 20; step++) {
+      await service.runUntilIdle({ maxOperations: 1 });
+      const input = await database.readSessionInput(question.inputId);
+      if (input?.state === 'failed' || input?.state === 'answered') break;
+      assert.equal((await database.readTask(created.taskId))?.state, 'active', 'the Ask ends while its task is active');
+    }
+
+    const failed = await database.readSessionInput(question.inputId);
+    assert.equal(failed?.state, 'failed');
+    assert.equal(failed.detail, notSent);
+    assert.equal((await database.listTurnsBySession(session!.sessionId))
+      .filter(({ request }) => request.requestKind === 'session_input').length, 1, 'nothing takes its request');
+  });
 
 test('an Ask that is answered or fails tells the app its task changed', async (t) => {
   // Without the announcement, an answered Ask leaves its session shown as running until the view is opened again.

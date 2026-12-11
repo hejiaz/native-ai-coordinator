@@ -1,4 +1,5 @@
 import {
+  isUsersOwnFile,
   parseExecutableAction,
   PlannerDecisionError,
   resolveSend,
@@ -16,7 +17,7 @@ import type { QueueItemRecord } from '../database.ts';
 import { CoordinatorProcessorBase, type CoordinatorProcessorState } from '../runtime/processor-base.ts';
 import type { RoutingRunRecord } from '../database.ts';
 import { readyDeferredSteps, type DeferredRelease } from './deferred-steps.ts';
-import { plannerUnreachable, userFolderPaths } from './native-router.ts';
+import { plannerUnreachable } from './native-router.ts';
 import {
   decidedUnderCurrentPolicy, notSentAfterPolicyChange, notSentAfterTaskChange, type Refusal,
 } from './refusal.ts';
@@ -205,32 +206,44 @@ export class RoutingDecisionResolver extends CoordinatorProcessorBase {
   }
 
   /**
-   * `input` with each of the user's folder files (userFolderPaths) and the task's instructions file a step names in its
-   * inputs recorded as the task's
-   * artifact at the bytes it holds now, so the step is handed that revision, and with the task's artifacts read again
-   * from the store, whose supersession says which revision is now at each path. A step, `#n`, or a file another source
-   * produced or the task requires is left to the resolver.
+   * `input` with each folder file a step names in its inputs by path recorded as the task's artifact at the bytes it holds
+   * now, so the step is handed that revision, and with the task's artifacts read again from the store, whose supersession
+   * says which revision is now at each path. The path is checked against the folder itself, not a list: it must be a
+   * regular file inside it, named by its own path. A step, `#n`, a path naming no file, a hidden path or the app's folder
+   * (but the task's instructions file), and a path at which a file is recorded that is not the user's own
+   * (isUsersOwnFile) are left to the resolver.
    */
   private async withFolderInputs(
     task: TaskRecord, decision: Extract<PlannerDecision, { kind: 'send' }>, input: RouterInput,
   ): Promise<RouterInput> {
-    // The task's instructions file is handed on as a folder file is: recorded at the bytes it holds when named.
-    const own = new Set([...userFolderPaths(input), ...input.instructionsFile === undefined ? [] : [input.instructionsFile]]);
+    // A dot-led part is a hidden entry, the app's folder or a path not spelled as the folder's own (./, ../).
     const named = new Set(decision.steps.flatMap(({ inputs }) => inputs ?? []).filter((reference) =>
-      own.has(reference) && !input.steps.some(({ label }) => label === reference)));
+      !/^#\d+$/.test(reference) && !input.steps.some(({ label }) => label === reference) &&
+      (reference === input.instructionsFile || !reference.split('/').some((part) => part.startsWith('.')))));
     if (named.size === 0) return input;
     const workspace = await this.database.readWorkspace(task.workspaceId);
     if (!workspace) throw new PlannerDecisionError('the task\'s folder is unavailable, so no folder file can be handed in');
+    const others = new Set(input.artifacts.flatMap((artifact) =>
+      artifact.workspaceId === input.workspaceId && !isUsersOwnFile(input, artifact) ? [artifact.relativePath] : []));
     const at = this.clock.now();
+    let recorded = false;
     for (const path of named) {
       const file = await recordWorkspaceFile(workspace.rootPath, workspace.workspaceId, task.taskId, path)
         .catch((error: unknown) => {
+          // A path naming nothing in the folder is the resolver's to refuse, with what may be named.
+          if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return undefined;
           throw new PlannerDecisionError(`folder file ${path} could not be handed in: ${error instanceof Error
             ? error.message : String(error)}`);
         });
+      if (file === undefined || others.has(file.relativePath)) continue;
+      // A step's inputs name a file by the path the folder holds it at, which every later naming resolves by.
+      if (file.relativePath !== path) {
+        throw new PlannerDecisionError(`input "${path}" is the folder file ${file.relativePath}; name it by that path`);
+      }
       await this.database.putArtifact(task.taskId, file, at);
+      recorded = true;
     }
-    return { ...input, artifacts: await this.database.listArtifacts(task.taskId) };
+    return recorded ? { ...input, artifacts: await this.database.listArtifacts(task.taskId) } : input;
   }
 
   /**

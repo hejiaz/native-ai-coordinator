@@ -187,7 +187,7 @@ export class SessionOpenProcessor extends CoordinatorProcessorBase {
         baselineCommit: location.worktree.baselineCommit,
       } } : {}),
     });
-    await this.database.beginSessionOpen(item.queueItemId, task.workspaceId, session, {
+    await this.database.beginSessionOpen(item.queueItemId, session, {
       ...assignment, sessionId: session.sessionId, updatedAt: at,
     });
     return session;

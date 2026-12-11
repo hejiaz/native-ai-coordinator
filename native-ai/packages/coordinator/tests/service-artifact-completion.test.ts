@@ -443,7 +443,7 @@ for (const isolated of [false, true]) test(`collection attributes only its bound
     const session = await database.readSession(attempt!.sessionId);
     assert.ok(session);
     const other = { ...session, sessionId: `${session.sessionId}:other`, nativeLocator: `${session.nativeLocator}:other` };
-    await database.putSession('workspace-1', other);
+    await database.putSession(other);
     assert.notEqual((await database.readSession(other.sessionId))!.sessionId, session.sessionId);
     const outputDir = `${request.taskFolder}/output-${sha256(session.sessionId).slice(0, 8)}`;
     const otherDir = `${request.taskFolder}/output-${sha256(other.sessionId).slice(0, 8)}`;

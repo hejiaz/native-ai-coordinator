@@ -101,8 +101,8 @@ async function plannerChats(database: Awaited<ReturnType<typeof setup>>['databas
     ...holderSession(TARGET, { purpose: 'router', routerTaskId: 'task' }), sessionId: `router:${id}`,
     workspaceBindingIds: ['workspace'], nativeLocator: `thread:${id}`,
   });
-  await database.putSession('workspace', chat('a'));
-  await database.putSession('workspace', chat('b'));
+  await database.putSession(chat('a'));
+  await database.putSession(chat('b'));
   const releases = (state?: string) => {
     const raw = new DatabaseSync(database.databasePath, { readOnly: true });
     try {
@@ -315,7 +315,7 @@ test('a follow-up to a finished task continues its own router chat on the attach
 test('while another session holds the only router conversation the task waits unspent, then routes once it is free', async (t) => {
   const { database } = await setup(t, false, false);
   const at = '2026-09-19T00:00:01.000Z';
-  await database.putSession('workspace', {
+  await database.putSession({
     sessionId: 'worker-session:holder', controlRevision: 1, purpose: 'worker', requested: TARGET,
     nativeLocator: 'router-session', observedModel: TARGET.key.modelId,
     observedEffort: TARGET.key.effortId, evidence: 'control_observed', workspaceBindingIds: ['workspace'],
@@ -380,7 +380,7 @@ test('a router chat whose conversation another session takes before its open sta
     const { database } = await setup(t, false, false);
     const at = '2026-09-19T00:00:01.000Z';
     // Routing found the conversation free; another session takes it before the router chat's open starts.
-    beforeFirstOpen(database, () => database.putSession('workspace', {
+    beforeFirstOpen(database, () => database.putSession({
       sessionId: 'worker-session:holder', controlRevision: 1, purpose: 'worker', requested: TARGET,
       nativeLocator: 'router-session', observedModel: TARGET.key.modelId,
       observedEffort: TARGET.key.effortId, evidence: 'control_observed', workspaceBindingIds: ['workspace'],
@@ -464,7 +464,7 @@ test('a router chat whose open its start refuses for usage below the reserve wai
 test('while the only router conversation stays held for minutes the task checks back ever more slowly, up to 30 s',
   async (t) => {
     const { database } = await setup(t, false, false);
-    await database.putSession('workspace', {
+    await database.putSession({
       sessionId: 'worker-session:holder', controlRevision: 1, purpose: 'worker', requested: TARGET,
       nativeLocator: 'router-session', observedModel: TARGET.key.modelId,
       observedEffort: TARGET.key.effortId, evidence: 'control_observed', workspaceBindingIds: ['workspace'],
@@ -802,7 +802,7 @@ test('the router brief lists a held conversation as unavailable and never offers
     workspaceId: 'elsewhere', rootPath: join(workspaceRoot, 'elsewhere'), additionalRootPaths: [],
     displayName: 'Elsewhere', accountParticipation: [{ accountBindingId: 'fake-account', accountGroupId: 'account' }],
   }, '2026-09-19T00:00:00.000Z');
-  await database.putSession('elsewhere', holderSession(held, { purpose: 'worker' }));
+  await database.putSession(holderSession(held, { purpose: 'worker' }));
   let seen: RouterInput | undefined;
   const service = new CoordinatorService({
     database, endpointResolver: { resolve: async () => new RouterAdapter() }, instanceId: 'coordinator',
@@ -827,7 +827,7 @@ test('storage gives an exact conversation to a new session only by releasing a f
   const open = async (sessionId: string) => {
     const opening = { ...holderSession(TARGET, { purpose: 'worker' }), sessionId, workspaceBindingIds: ['workspace'],
       nativeLocator: null, state: 'disconnected' as const };
-    await database.putSession('workspace', opening);
+    await database.putSession(opening);
     return database.completeSessionOpen({ ...opening, nativeLocator: 'thread:shared',
       state: 'ready', updatedAt: at });
   };
@@ -836,7 +836,7 @@ test('storage gives an exact conversation to a new session only by releasing a f
     workspaceBindingIds: ['workspace'], nativeLocator: 'thread:shared',
   });
 
-  await database.putSession('workspace', holder('task'));
+  await database.putSession(holder('task'));
   await assert.rejects(() => open('worker:1'), /native conversation is held by open session router:task/,
     'an active task keeps its router chat');
   assert.deepEqual((await database.listNativeConversationHolders()).map(({ sessionId }) => sessionId), ['router:task']);
@@ -860,7 +860,7 @@ test('storage never releases a router chat that is mid-turn, and releases one no
   const open = async (id: string) => {
     const opening = { ...holderSession(TARGET, { purpose: 'worker' }), sessionId: `worker:${id}`,
       workspaceBindingIds: ['workspace'], nativeLocator: null, state: 'disconnected' as const };
-    await database.putSession('workspace', opening);
+    await database.putSession(opening);
     return database.completeSessionOpen({ ...opening, nativeLocator: locator(id),
       state: 'ready', updatedAt: at });
   };
@@ -869,12 +869,14 @@ test('storage never releases a router chat that is mid-turn, and releases one no
   const raw = new DatabaseSync(database.databasePath);
   raw.exec('PRAGMA foreign_keys=OFF');
   for (const [id, turn] of [['running', 'running'], ['unknown', 'unknown']] as const) {
-    await database.putSession('workspace', router(id, {}));
+    await database.putSession(router(id, {}));
     raw.prepare(`
-      INSERT INTO attempts(attempt_id, kind, task_id, routing_run_id, session_id, capacity_pool_id, delivery_state,
-        turn_state, artifact_state, payload_json, prepared_at, updated_at)
-      VALUES (?, 'router', 'task:gone', ?, ?, 'pool', 'acknowledged', ?, 'not_expected', '{}', ?, ?)
-    `).run(`turn:${id}`, `run:${id}`, `router:${id}`, turn, at, at);
+      INSERT INTO attempts(attempt_id, payload_json) VALUES (?1, json_object(
+        'attemptId', ?1, 'request', json_object('requestKind', 'router'), 'taskId', 'task:gone', 'routingRunId', ?2,
+        'sessionId', ?3, 'capacityPoolId', 'pool',
+        'state', json_object('delivery', 'acknowledged', 'turn', ?4, 'artifact', 'not_expected'),
+        'preparedAt', ?5, 'updatedAt', ?5))
+    `).run(`turn:${id}`, `run:${id}`, `router:${id}`, turn, at);
   }
   raw.close();
   for (const id of ['running', 'unknown']) {
@@ -885,7 +887,7 @@ test('storage never releases a router chat that is mid-turn, and releases one no
     ['router:running', 'router:unknown']);
 
   const { routerTaskId: _taskId, ...unowned } = router('unowned', {});
-  await database.putSession('workspace', unowned);
+  await database.putSession(unowned);
   await open('unowned');
   assert.equal((await database.readSession('router:unowned'))?.state, 'closed', 'a router chat no task owns is free');
 });
@@ -896,8 +898,8 @@ test('storage refuses to reopen a closed session onto a conversation another ope
     ...holderSession(TARGET, { purpose: 'worker' }), sessionId: 'worker:closed', workspaceBindingIds: ['workspace'],
     nativeLocator: 'thread:shared', state: 'closed',
   };
-  await database.putSession('workspace', closed);
-  await database.putSession('workspace', { ...closed, sessionId: 'worker:open', state: 'ready' });
+  await database.putSession(closed);
+  await database.putSession({ ...closed, sessionId: 'worker:open', state: 'ready' });
   await assert.rejects(
     () => database.recordSessionReopen({ ...closed, state: 'ready', updatedAt: '2026-09-19T00:00:02.000Z' }, closed.updatedAt),
     /held by open session worker:open/,

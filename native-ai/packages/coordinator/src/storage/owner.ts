@@ -45,7 +45,6 @@ import {
   isRouterTurn,
   isWorkerTurn,
   QUEUE_URGENCY,
-  type DesktopCommandStart,
   type DispatchConfirmationRecord,
   type NativeTurnRecord,
   type QueueItemRecord,
@@ -56,7 +55,7 @@ import {
 } from './contracts.ts';
 import { ResourceBusyError, RevisionConflictError, TurnBudgetExhaustedError } from './errors.ts';
 import { releaseCoordinatorLock } from './lifecycle.ts';
-import { scalarNumber, scalarString, terminalRoutingPayload } from './repository-helpers.ts';
+import { mergeAttemptState, scalarNumber, scalarString, terminalRoutingPayload } from './repository-helpers.ts';
 import {
   capRefusal,
   HOLDS_TURN_LEASE,
@@ -86,10 +85,9 @@ type RunningRoutingRunRow = {
 };
 
 /**
- * Whether session `session`'s native surface is held: kept as it is, such as a browser tab kept loaded, rather than let
- * go. It is held while the session is open and a task it serves has not ended (the task its router chat plans, or the
- * task of an assignment bound to it), or while one of its turns holds the turn lease. As a surface stops being held,
- * storage queues its release once (queueSurfaceReleaseSync), and the release reads this again before it acts.
+ * Whether a session's native surface (such as its tab) is kept: while the session is open and a task it serves has not
+ * ended, or one of its turns holds the turn lease. Its release is queued once when this stops
+ * (queueSurfaceReleaseSync).
  */
 const SURFACE_HELD = `session.state != 'closed' AND (
   EXISTS (SELECT 1 FROM attempts WHERE attempts.session_id=session.session_id AND ${HOLDS_TURN_LEASE}) OR
@@ -135,62 +133,6 @@ export abstract class CoordinatorDatabaseOwner {
     ).get() as { revision: number } | undefined;
     return row?.revision ?? 0;
   }
-
-  async beginDesktopCommand(
-    requestId: string,
-    command: string,
-    requestDigest: string,
-    at: string,
-  ): Promise<DesktopCommandStart> {
-    return this.write(() => {
-      const row = this.database.prepare(`
-        SELECT command, request_digest, state, result_json, error_detail
-        FROM desktop_command_receipts WHERE request_id=?
-      `).get(requestId) as {
-        command: string; request_digest: string; state: 'pending' | 'completed' | 'failed';
-        result_json: string | null; error_detail: string | null;
-      } | undefined;
-      if (row) {
-        if (row.command !== command || row.request_digest !== requestDigest) {
-          throw new RevisionConflictError('desktop command request ID was reused with different content');
-        }
-        if (row.state === 'completed') {
-          return { status: 'completed', result: parseStoredJson(row.result_json ?? 'null') };
-        }
-        if (row.state === 'failed') return { status: 'failed', detail: row.error_detail ?? 'command failed' };
-        return { status: 'pending' };
-      }
-      this.database.prepare(`
-        INSERT INTO desktop_command_receipts(
-          request_id, command, request_digest, state, result_json, error_detail, created_at, updated_at
-        ) VALUES (?, ?, ?, 'pending', NULL, NULL, ?, ?)
-      `).run(requestId, command, requestDigest, at, at);
-      return { status: 'started' };
-    });
-  }
-
-  async finishDesktopCommand(requestId: string, result: unknown, at: string): Promise<void> {
-    return this.write(() => {
-      const updated = this.database.prepare(`
-        UPDATE desktop_command_receipts
-        SET state='completed', result_json=?, error_detail=NULL, updated_at=?
-        WHERE request_id=? AND state='pending'
-      `).run(JSON.stringify(result), at, requestId);
-      if (Number(updated.changes) !== 1) throw new RevisionConflictError('desktop command is not pending');
-    });
-  }
-
-  async failDesktopCommand(requestId: string, detail: string, at: string): Promise<void> {
-    return this.write(() => {
-      const updated = this.database.prepare(`
-        UPDATE desktop_command_receipts
-        SET state='failed', error_detail=?, updated_at=?
-        WHERE request_id=? AND state='pending'
-      `).run(detail, at, requestId);
-      if (Number(updated.changes) !== 1) throw new RevisionConflictError('desktop command is not pending');
-    });
-  }
-
 
   close(): void {
     if (this.closed) return;
@@ -246,11 +188,8 @@ export abstract class CoordinatorDatabaseOwner {
   }
 
   /**
-   * What deleting the workspace's records, or with `taskId` only that task's, removes, and what blocks it. Every task it
-   * would remove is stopped first: a task that has not ended holds its sessions' surfaces (SURFACE_HELD), its end
-   * queues their releases, and the delete takes the task's turns, sessions and queue with it, so no release follows.
-   * A session blocks nothing of its own: its surface is held only while a task it serves has not ended or one of its
-   * turns holds its lease, and both refuse the deletion already.
+   * What deleting the workspace's records (or only `taskId`'s) removes, and what blocks it. Tasks are stopped first;
+   * the delete takes their turns, sessions and queue, so no surface release follows.
    */
   protected workspaceDeletionPreviewSync(workspaceId: string, taskId?: string): WorkspaceDeletionPreview {
     const snapshot = Object.fromEntries(deletionScope(taskId).map(({ name, table, where, orderBy }) => [
@@ -292,25 +231,19 @@ export abstract class CoordinatorDatabaseOwner {
   protected writeApprovalSync(approval: DispatchConfirmationRecord, updatedAt: string): void {
     validateRecordForWrite('approvals', approval);
     this.database.prepare(`
-      UPDATE approvals SET decision=?, payload_json=?, updated_at=? WHERE approval_id=?
-    `).run(approval.decision, JSON.stringify(approval), updatedAt, approval.approvalId);
+      UPDATE approvals SET payload_json=?, updated_at=? WHERE approval_id=?
+    `).run(JSON.stringify(approval), updatedAt, approval.approvalId);
   }
 
   protected readSessionSync(sessionId: string): NativeSessionRecord | null {
     return this.readPayload<NativeSessionRecord>('native_sessions', 'session_id', sessionId);
   }
 
-  protected insertSessionSync(workspaceId: string, session: NativeSessionRecord): void {
+  protected insertSessionSync(session: NativeSessionRecord): void {
     validateRecordForWrite('native_sessions', session);
     this.database.prepare(`
-      INSERT INTO native_sessions(session_id, workspace_id, provider_id, account_binding_id, native_mode_id,
-        native_locator, state, control_revision, payload_json, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      session.sessionId, workspaceId, session.requested.key.providerId, session.requested.key.accountBindingId,
-      session.requested.key.nativeModeId, session.nativeLocator, session.state,
-      session.controlRevision, JSON.stringify(session), session.updatedAt,
-    );
+      INSERT INTO native_sessions(session_id, payload_json) VALUES (?, ?)
+    `).run(session.sessionId, JSON.stringify(session));
   }
 
   protected readAssignmentSync(assignmentId: string): AssignmentRecord | null {
@@ -332,14 +265,9 @@ export abstract class CoordinatorDatabaseOwner {
       throw new Error('assignment immutable identity changed');
     }
     this.database.prepare(`
-      INSERT INTO assignments(assignment_id, task_id, session_id, state, instruction_revision, payload_json, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(assignment_id) DO UPDATE SET session_id=excluded.session_id, state=excluded.state,
-        payload_json=excluded.payload_json, updated_at=excluded.updated_at
-    `).run(
-      assignment.assignmentId, assignment.taskId, assignment.sessionId, assignment.state,
-      assignment.instructionRevision, JSON.stringify(assignment), assignment.createdAt, assignment.updatedAt,
-    );
+      INSERT INTO assignments(assignment_id, payload_json) VALUES (?, ?)
+      ON CONFLICT(assignment_id) DO UPDATE SET payload_json=excluded.payload_json
+    `).run(assignment.assignmentId, JSON.stringify(assignment));
   }
 
   /** A native turn of any kind. */
@@ -377,13 +305,8 @@ export abstract class CoordinatorDatabaseOwner {
     task.controlRevision = row.control_revision + 1;
     validateRecordForWrite('tasks', task);
     const result = this.database.prepare(`
-      UPDATE tasks SET state=?, instruction_revision=?, policy_revision=?,
-        remaining_turn_budget=?, planning_preference_revision=?, control_revision=?, payload_json=?, updated_at=? WHERE task_id=?
-    `).run(
-      task.state, task.instructionRevision, task.policyRevision,
-      task.remainingTurnBudget, task.planningPreferenceRevision, task.controlRevision,
-      JSON.stringify(task), task.updatedAt, task.taskId,
-    );
+      UPDATE tasks SET payload_json=? WHERE task_id=?
+    `).run(JSON.stringify(task), task.taskId);
     if (Number(result.changes) !== 1) throw new Error(`unknown task: ${task.taskId}`);
     if (row.state === task.state) return;
     const sessions = this.database.prepare(`
@@ -401,12 +324,8 @@ export abstract class CoordinatorDatabaseOwner {
     session.controlRevision = row.control_revision + 1;
     validateRecordForWrite('native_sessions', session);
     this.database.prepare(`
-      UPDATE native_sessions SET native_locator=?, state=?, control_revision=?, payload_json=?, updated_at=?
-      WHERE session_id=?
-    `).run(
-      session.nativeLocator, session.state, session.controlRevision,
-      JSON.stringify(session), session.updatedAt, session.sessionId,
-    );
+      UPDATE native_sessions SET payload_json=? WHERE session_id=?
+    `).run(JSON.stringify(session), session.sessionId);
   }
 
   /** Closes `session` and releases its surface, which it no longer holds. */
@@ -419,25 +338,26 @@ export abstract class CoordinatorDatabaseOwner {
   }
 
   /**
-   * Writes a turn record. A turn that stops holding its lease releases it: the same commit brings forward whatever
-   * waited for it, and releases its session's surface once the session no longer holds it (SURFACE_HELD). A router
-   * turn that does is settled, so the same commit wakes its routing run to read it:
-   * the run never polls its turn, and no settled turn is missed across a restart. A turn that may have reached the
-   * product in a chat whose conversation was never named closes that chat in the same commit, since another turn there
-   * could open a second conversation; the next turn opens a new chat. Only a worker turn produces an artifact; any
-   * other turn's result is its reply, whatever artifact axis the page or a failure reports. A turn that passes its
-   * lease to a successor inserted in the same write (`passesLease`) releases nothing: its session, slot, pool and seat
-   * stay held, and its routing run waits on the successor. A router turn a release ends (`wakesRun` false) wakes no run:
-   * it is no result of its run, which waits on the open queued again in the same write (releaseUnsentTurnsSync).
+   * The one writer of a turn's state: each axis only moves forward from the stored one, and the first acknowledged
+   * write records when. A turn that stops holding its lease releases what it held and wakes its routing run in the same
+   * commit, unless it passes the lease (`passesLease`) or a release ends it (`wakesRun` false). A turn that may have
+   * reached the product in a chat never named closes that chat, which could otherwise open a second conversation. Only
+   * a worker turn produces an artifact.
    */
   protected updateAttemptSync(
     attempt: NativeTurnRecord, { passesLease = false, wakesRun = true } = {},
   ): void {
+    const held = this.database.prepare(`
+      SELECT ${HOLDS_TURN_LEASE} AS held, delivery_state AS delivery, turn_state AS turn, artifact_state AS artifact
+      FROM attempts WHERE attempt_id=?
+    `).get(attempt.attemptId) as ({ held: number } & NativeTurnRecord['state']) | undefined;
+    if (held) {
+      const { delivery, turn, artifact } = held;
+      attempt.state = mergeAttemptState({ delivery, turn, artifact }, attempt.state);
+    }
     if (!isWorkerTurn(attempt)) attempt.state = { ...attempt.state, artifact: 'not_expected' };
+    if (attempt.state.delivery === 'acknowledged') attempt.acknowledgedAt ??= attempt.updatedAt;
     validateRecordForWrite('attempts', attempt);
-    const held = this.database.prepare(
-      `SELECT ${HOLDS_TURN_LEASE} AS held FROM attempts WHERE attempt_id=?`,
-    ).get(attempt.attemptId) as { held: number } | undefined;
     const leaves = !passesLease && Boolean(held?.held) && !holdsTurnLease(attempt.state);
     if (leaves) {
       // Whatever waited for this turn checks again now rather than at the end of its wait.
@@ -451,29 +371,15 @@ export abstract class CoordinatorDatabaseOwner {
       }
     }
     this.database.prepare(`
-      UPDATE attempts SET delivery_state=?, turn_state=?, artifact_state=?, send_started_at=?, payload_json=?, updated_at=?
-      WHERE attempt_id=?
-    `).run(
-      attempt.state.delivery, attempt.state.turn, attempt.state.artifact, attempt.sendStartedAt ?? null,
-      JSON.stringify(attempt), attempt.updatedAt, attempt.attemptId,
-    );
+      UPDATE attempts SET payload_json=? WHERE attempt_id=?
+    `).run(JSON.stringify(attempt), attempt.attemptId);
     if (leaves) this.queueSurfaceReleaseSync(attempt.sessionId, attempt.updatedAt);
   }
 
-  /** Inserts a newly prepared turn of any kind; its kind's own columns are null for every other kind. */
+  /** Inserts a newly prepared turn of any kind. */
   protected insertTurnSync(turn: NativeTurnRecord): void {
-    const worker = turn.request.requestKind === 'worker' ? turn as AttemptRecord : null;
-    this.database.prepare(`
-      INSERT INTO attempts(attempt_id, kind, task_id, assignment_id, routing_run_id, session_id, capacity_pool_id,
-        delivery_fingerprint, delivery_state, turn_state, artifact_state, send_started_at, payload_json, prepared_at,
-        updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
-    `).run(
-      turn.attemptId, turn.request.requestKind, turn.taskId, worker?.request.assignmentId ?? null,
-      isRouterTurn(turn) ? turn.routingRunId : null, turn.sessionId, turn.capacityPoolId,
-      worker?.deliveryFingerprint ?? null, turn.state.delivery, turn.state.turn, turn.state.artifact,
-      JSON.stringify(turn), turn.preparedAt, turn.updatedAt,
-    );
+    this.database.prepare('INSERT INTO attempts(attempt_id, payload_json) VALUES (?, ?)')
+      .run(turn.attemptId, JSON.stringify(turn));
   }
 
   /**
@@ -495,23 +401,25 @@ export abstract class CoordinatorDatabaseOwner {
   }
 
   /**
-   * Queues the release of session `sessionId`'s native surface, such as its tab, once it is no longer held
-   * (SURFACE_HELD) and no release of it waits already: the one record of a release owed. The release belongs to the
-   * session, whose target and conversation it needs, not to a task: no task's stop or deletion takes it, and it goes
-   * with its session (deletionScope).
+   * Queues the release of a session's surface once it is no longer held (SURFACE_HELD), unless one already waits. The
+   * release belongs to the session, so no task's stop or deletion takes it.
    */
   protected queueSurfaceReleaseSync(sessionId: string, at: string): void {
     if (this.surfaceHeldSync(sessionId)) return;
     const owed = `kind='release_surface' AND json_extract(payload_json, '$.sessionId')=?`;
     if (this.database.prepare(`SELECT 1 FROM queue_items WHERE ${owed} AND state='ready'`).get(sessionId)) return;
-    const { earlier } = this.database.prepare(`SELECT COUNT(*) AS earlier FROM queue_items WHERE ${owed}`)
-      .get(sessionId) as { earlier: number };
+    // Numbered past the session's last release still stored: start-up drops finished ones, so a count could repeat one.
+    const prefix = `release:${sessionId}:`;
+    const { earlier } = this.database.prepare(`
+      SELECT COALESCE(MAX(CAST(substr(queue_item_id, length(?2) + 1) AS INTEGER)), 0) AS earlier
+      FROM queue_items WHERE ${owed.replace('?', '?1')}
+    `).get(sessionId, prefix) as { earlier: number };
     this.database.prepare(`
       INSERT INTO queue_items(queue_item_id, task_id, kind, urgency, available_at, lease_owner,
         lease_expires_at, state, payload_json, created_at, updated_at)
       VALUES (?, NULL, 'release_surface', ?, ?, NULL, NULL, 'ready', ?, ?, ?)
     `).run(
-      `release:${sessionId}:${earlier + 1}`, QUEUE_URGENCY.release_surface, at, JSON.stringify({ sessionId }), at, at,
+      `${prefix}${earlier + 1}`, QUEUE_URGENCY.release_surface, at, JSON.stringify({ sessionId }), at, at,
     );
   }
 
@@ -606,11 +514,9 @@ export abstract class CoordinatorDatabaseOwner {
   }
 
   /**
-   * Takes the lease for a turn about to start in `session` for `task`: the ready session's one active turn, a turn of
-   * the task's budget, a slot of its kind under the cap and in its pool, and for a planner step (`seat`) one of its
-   * task's seats. A spent budget refuses with TurnBudgetExhaustedError; a held budget or a busy cap, pool or seat
-   * refuses with ResourceBusyError, so the caller waits instead of failing. The turn record the caller writes in the
-   * same transaction holds the lease; nothing else records it.
+   * Takes the lease for a turn: the session's one active turn, a turn of budget, a slot in its cap and pool, and a seat
+   * for a planner step. A spent budget throws TurnBudgetExhaustedError; anything busy throws ResourceBusyError, so the
+   * caller waits. The turn record written in the same transaction is the lease's only record.
    */
   protected acquireTurnLeaseSync(
     task: TaskRecord,
@@ -647,12 +553,8 @@ export abstract class CoordinatorDatabaseOwner {
   }
 
   /**
-   * Why `task` is not the active task a turn or routing run composed under `expected` may act for, or null: it is
-   * active and on that instruction revision, and the policy revision `expected` names, if any, is still the current
-   * one (decidedUnderCurrentPolicy): a worker turn names the policy its step's routing run decided under, a router turn
-   * its run's. A policy that is no longer the current one is said as a step's (`notSentAfterPolicyChange`), unless the
-   * caller says it in its own words (`policyChanged`). Whether the task adopted the current policy is asked once, where
-   * it routes (an explicit resume).
+   * Why `task` may not act for a turn or routing run composed under `expected`, or null: it must be active, on that
+   * instruction revision and on the policy revision named. Adopting a newer policy is asked only on an explicit resume.
    */
   protected taskRevisionRejectionSync(
     task: TaskRecord | null,
@@ -670,10 +572,8 @@ export abstract class CoordinatorDatabaseOwner {
   }
 
   /**
-   * Why worker turn `attempt` may not act now, or null: the one send authority, asked before its send and its local
-   * tool calls. Its task is active and on the revisions the turn was composed under, and its session's target passes
-   * the one target check for the operations its file inputs need. Each caller checks the turn's own phase, which holds
-   * its session's lease.
+   * The one send authority for a worker turn, asked before its send and its local tool calls: its task's revisions and
+   * its session's target check (null when it may act). Callers check the turn's own phase.
    */
   protected sendAuthorityRejectionSync(attempt: AttemptRecord, at: string): string | null {
     const task = this.readTaskSync(attempt.taskId);
@@ -767,8 +667,8 @@ export abstract class CoordinatorDatabaseOwner {
   protected insertInstruction(instruction: InstructionRecord): void {
     validateRecordForWrite('instructions', instruction);
     this.database.prepare(`
-      INSERT INTO instructions(instruction_id, task_id, revision, payload_json, created_at) VALUES (?, ?, ?, ?, ?)
-    `).run(instruction.instructionId, instruction.taskId, instruction.revision, JSON.stringify(instruction), instruction.createdAt);
+      INSERT INTO instructions(instruction_id, payload_json) VALUES (?, ?)
+    `).run(instruction.instructionId, JSON.stringify(instruction));
   }
 
   protected insertEvent(event: EventRecord): void {

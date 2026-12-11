@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
 
-import { list, parse, record, v } from '@native-ai/shared';
+import { list, record, v } from '@native-ai/shared';
 import { WorkspaceBridgeSecretBinding, workspaceBridgeBindingKey } from '@native-ai/workspace';
 import { ProtectedCredentialStore, type SafeStorageAdapter } from '../security/credential-store.ts';
 
@@ -28,9 +28,6 @@ export async function loadWorkspaceBridgeCredentials(
   }
   return (await new ProtectedCredentialStore(safeStorage, path, StoredCredentials).load())?.bindings ?? [];
 }
-
-export const validateWorkspaceBridgeSecretBindings = (input: unknown): WorkspaceBridgeSecretBinding[] =>
-  parse(WorkspaceBridgeSecretBindings, input, 'workspace bridge credentials');
 
 export async function saveWorkspaceBridgeCredentials(
   userDataDir: string,

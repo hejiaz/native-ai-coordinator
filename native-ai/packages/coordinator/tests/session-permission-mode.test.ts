@@ -57,7 +57,7 @@ async function runningTurn(userDataDir: string): Promise<CoordinatorDatabase> {
   );
   await database.claimNextQueue('setup', at, '2026-09-19T00:00:10.000Z');
   await database.finishQueue('initial-route', 'done', at);
-  await database.putSession('workspace', session);
+  await database.putSession(session);
   await database.putAssignment({
     ...assignmentAuthority('mode'),
     assignmentId: 'assignment', taskId: 'task', sessionId: 'session', objective: 'work', instructionRevision: 1,

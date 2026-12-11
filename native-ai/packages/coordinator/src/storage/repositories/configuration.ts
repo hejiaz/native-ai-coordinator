@@ -287,11 +287,9 @@ export class ConfigurationRepository extends CoordinatorDatabaseOwner {
         throw new RevisionConflictError('workspace root authority is immutable');
       }
       this.database.prepare(`
-        INSERT INTO workspaces(workspace_id, root_path, payload_json, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT(workspace_id) DO UPDATE SET
-          root_path=excluded.root_path, payload_json=excluded.payload_json, updated_at=excluded.updated_at
-      `).run(record.workspaceId, record.rootPath, JSON.stringify(record), createdAt, createdAt);
+        INSERT INTO workspaces(workspace_id, payload_json, created_at, updated_at) VALUES (?, ?, ?, ?)
+        ON CONFLICT(workspace_id) DO UPDATE SET payload_json=excluded.payload_json, updated_at=excluded.updated_at
+      `).run(record.workspaceId, JSON.stringify(record), createdAt, createdAt);
     });
   }
 
@@ -376,10 +374,9 @@ export class ConfigurationRepository extends CoordinatorDatabaseOwner {
     validateRecordForWrite('account_bindings', binding);
     return this.write(() => {
       this.database.prepare(`
-        INSERT INTO account_bindings(binding_id, payload_json, observation_json, created_at) VALUES (?, ?, NULL, ?)
-        ON CONFLICT(binding_id) DO UPDATE SET payload_json=excluded.payload_json, observation_json=NULL,
-          created_at=excluded.created_at
-      `).run(binding.bindingId, JSON.stringify(binding), binding.createdAt);
+        INSERT INTO account_bindings(binding_id, payload_json, observation_json) VALUES (?, ?, NULL)
+        ON CONFLICT(binding_id) DO UPDATE SET payload_json=excluded.payload_json, observation_json=NULL
+      `).run(binding.bindingId, JSON.stringify(binding));
       return structuredClone(binding);
     });
   }
@@ -450,14 +447,9 @@ export class ConfigurationRepository extends CoordinatorDatabaseOwner {
         throw new RevisionConflictError('job template workspace and executable identity are immutable');
       }
       this.database.prepare(`
-        INSERT INTO job_templates(template_id, workspace_id, revision, payload_json, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?)
-        ON CONFLICT(template_id) DO UPDATE SET revision=excluded.revision,
-          payload_json=excluded.payload_json, updated_at=excluded.updated_at
-      `).run(
-        record.templateId, record.workspaceId, record.revision, JSON.stringify(record),
-        record.createdAt, record.updatedAt,
-      );
+        INSERT INTO job_templates(template_id, payload_json) VALUES (?, ?)
+        ON CONFLICT(template_id) DO UPDATE SET payload_json=excluded.payload_json
+      `).run(record.templateId, JSON.stringify(record));
       return structuredClone(record);
     });
   }
@@ -495,6 +487,12 @@ export class ConfigurationRepository extends CoordinatorDatabaseOwner {
       for (const { table, where } of deletionScope(taskId)) {
         this.database.prepare(`DELETE FROM ${table} WHERE ${where}`).run(taskId ?? workspaceId);
       }
+      // A target snapshot goes with the last routing run that names it.
+      this.database.prepare(`
+        DELETE FROM routing_target_snapshots WHERE snapshot_hash NOT IN
+          (SELECT json_extract(payload_json, '$.targetsHash') FROM routing_runs
+           WHERE json_extract(payload_json, '$.targetsHash') IS NOT NULL)
+      `).run();
       return preview;
     });
   }

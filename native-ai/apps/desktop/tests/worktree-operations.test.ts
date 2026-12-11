@@ -106,7 +106,7 @@ test('Remove discards an unmerged working copy once its session is closed, and n
     await writeFile(join(checkout, 'base.txt'), 'edited\n');
     await writeFile(join(checkout, 'draft.txt'), 'draft\n');
     assert.ok((await runGit(repository, ['worktree', 'list', '--porcelain'])).includes(checkout));
-    await database.putSession('workspace:one', workerSession('session:one'));
+    await database.putSession(workerSession('session:one'));
     const assignment = (await database.readAssignment('assignment:one'))!;
     await database.putAssignment({ ...assignment, sessionId: 'session:one', state: 'running', updatedAt: AT });
 
@@ -216,7 +216,7 @@ test('Discard deletes a copy its repository no longer knows, or whose repository
   await assert.rejects(() => stat(forgotten.rootPath), { code: 'ENOENT' });
 
   // The repository folder is deleted while a session still works in the other copy.
-  await database.putSession('workspace:one', workerSession('session:one'));
+  await database.putSession(workerSession('session:one'));
   const assignment = (await database.readAssignment('assignment:one'))!;
   await database.putAssignment({ ...assignment, sessionId: 'session:one', state: 'running', updatedAt: AT });
   await rm(repository, { recursive: true, force: true });
@@ -307,7 +307,7 @@ test('Remove, Merge and a copy\'s first session never overlap on one copy, and a
 
     // While its first session opens, a copy is neither merged nor removed.
     await addCopy(fixture, 'three');
-    await database.putSession('workspace:one', {
+    await database.putSession({
       ...workerSession('session:three'), nativeLocator: null, state: 'disconnected',
       worktreeId: 'worktree:three', worktreeBaseCommit: baseline,
     });
@@ -483,7 +483,7 @@ test('create_worktree refuses to retrofit isolation onto a non-queued or already
     deliveryFingerprint: 'fingerprint:running', instructionRevision: 1,
     state: 'running', createdAt: AT, updatedAt: AT,
   });
-  await database.putSession('workspace:one', {
+  await database.putSession({
     sessionId: 'session:live', controlRevision: 1, purpose: 'worker',
     requested: {
       targetId: 'surface:work#high', surfaceId: 'surface:work',

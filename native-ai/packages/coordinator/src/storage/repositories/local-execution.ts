@@ -65,14 +65,9 @@ export class LocalExecutionRepository extends RoutingEvidenceRepository {
       }
     }
     this.database.prepare(`
-      INSERT INTO jobs(job_id, workspace_id, owner_instance_id, state, timeout_ms, payload_json, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(job_id) DO UPDATE SET owner_instance_id=excluded.owner_instance_id, state=excluded.state,
-        payload_json=excluded.payload_json, updated_at=excluded.updated_at
-    `).run(
-      job.jobId, job.workspaceId, job.ownerInstanceId, job.state, job.timeoutMs,
-      JSON.stringify(job), job.createdAt, job.updatedAt,
-    );
+      INSERT INTO jobs(job_id, payload_json) VALUES (?, ?)
+      ON CONFLICT(job_id) DO UPDATE SET payload_json=excluded.payload_json
+    `).run(job.jobId, JSON.stringify(job));
   }
 
   async readJob(jobId: string): Promise<JobRecord | null> {
@@ -208,12 +203,8 @@ export class LocalExecutionRepository extends RoutingEvidenceRepository {
 
   private upsertWorktreeSync(worktree: WorktreeRecord): void {
     this.database.prepare(`
-      INSERT INTO worktrees(worktree_id, workspace_id, assignment_id, baseline_commit, state, payload_json, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(worktree_id) DO UPDATE SET state=excluded.state, payload_json=excluded.payload_json, updated_at=excluded.updated_at
-    `).run(
-      worktree.worktreeId, worktree.workspaceId, worktree.assignmentId, worktree.baselineCommit,
-      worktree.state, JSON.stringify(worktree), worktree.createdAt, worktree.updatedAt,
-    );
+      INSERT INTO worktrees(worktree_id, payload_json) VALUES (?, ?)
+      ON CONFLICT(worktree_id) DO UPDATE SET payload_json=excluded.payload_json
+    `).run(worktree.worktreeId, JSON.stringify(worktree));
   }
 }

@@ -15,18 +15,18 @@ export class RoutingEvidenceRepository extends RoutingRunRepository {
   async queueRouterOpen(
     routingRunId: string,
     item: QueueItemRecord,
-    chat?: { workspaceId: string; session: NativeSessionRecord },
+    chat?: NativeSessionRecord,
   ): Promise<void> {
-    if (chat) validateRecordForWrite('native_sessions', chat.session);
+    if (chat) validateRecordForWrite('native_sessions', chat);
     return this.write(() => {
       const run = this.runningRoutingRunSync(routingRunId);
       if (!run || run.task_id !== item.taskId) throw new Error('routing run is not active for this task');
       if (this.routerOpenQueuedSync(routingRunId)) return;
       if (chat) {
-        if (chat.session.purpose !== 'router' || chat.session.routerTaskId !== run.task_id) {
+        if (chat.purpose !== 'router' || chat.routerTaskId !== run.task_id) {
           throw new Error('router session belongs to another task');
         }
-        this.insertSessionSync(chat.workspaceId, chat.session);
+        this.insertSessionSync(chat);
       }
       this.insertQueueItem(item);
     });
@@ -110,12 +110,8 @@ export class RoutingEvidenceRepository extends RoutingRunRepository {
         return;
       }
       this.database.prepare(`
-        INSERT INTO usage_records(usage_id, task_id, attempt_id, source, scope, confidence, payload_json, observed_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        usage.usageId, usage.taskId, usage.attemptId ?? null, usage.providerMeasurement,
-        usage.scope, usage.confidence, JSON.stringify(usage), usage.observedAt,
-      );
+        INSERT INTO usage_records(usage_id, payload_json) VALUES (?, ?)
+      `).run(usage.usageId, JSON.stringify(usage));
     });
   }
 

@@ -1,8 +1,8 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign, verify } from 'node:crypto';
 import { deepFreeze, exactly, isRecord, parse, record, v } from '@native-ai/shared';
 import {
-  FAILURE_STAGES, MAX_DETAIL_LENGTH, MAX_TEXT_LENGTH, isBridgeField, isConversationOn, isDetail, isFailureSent,
-  isFailureStage, isIdentityText, isOfferedModelsByMode, isPageText, isProviderNamedField, isUrlText,
+  FAILURE_STAGES, MAX_DETAIL_LENGTH, isBridgeField, isConversationOn, isDetail, isFailureSent,
+  isFailureStage, isOfferedModelsByMode, isProviderNamedField, isUrlText,
   type FailureSent, type FailureStage,
 } from '@native-ai/native-bridge/protocol-contract';
 import { BridgeProtocolError } from './errors.ts';
@@ -49,9 +49,7 @@ const offeredModelsByMode = () => v.custom<Record<string, string[]>>(isOfferedMo
   'must be, by mode, the distinct names one model menu offered');
 export const bridgeField = contractRule(isBridgeField, 'must be 1 to 256 of: letters, digits, and . _ : @ / -');
 export const providerNamedField = contractRule(isProviderNamedField, 'must be letters, digits, and . _ : @ / -');
-export const identityText = contractRule(isIdentityText, 'must be one trimmed line');
 export const urlText = contractRule(isUrlText, 'must be one trimmed line');
-export const pageText = contractRule(isPageText, `must be 1 to ${MAX_TEXT_LENGTH} characters`);
 export const detailText = contractRule(isDetail, `must be 1 to ${MAX_DETAIL_LENGTH} characters`);
 const ON_ORIGIN = 'must be an exact path on the provider origin';
 

@@ -13,7 +13,7 @@ import { activityWord } from '../renderer/format.ts';
 import { worldApprovals } from '../renderer/development/visual-world-fixture.ts';
 import { focusTrapDestination, menuDestination } from '../renderer/focus-trap.ts';
 import { policyChanges } from '../renderer/policy-view-model.ts';
-import { stateLine, taskWord } from '../renderer/state-line-model.ts';
+import { stateLine } from '../renderer/state-line-model.ts';
 import {
   pageStorage, readShowTechnicalDetails, writeShowTechnicalDetails,
 } from '../renderer/technical-details-preference.ts';
@@ -285,7 +285,7 @@ test('a healthy task\'s state line is its phase alone; a failed step is said in 
       const { phase, clauses } = stateLine(state.task!, state.approvals?.items ?? []);
       return [phase, ...clauses.map(({ text: clause, tone }) => `${clause} (${tone})`)];
     };
-    assert.deepEqual(await line('parallel'), ['Working'], 'main\'s headline is not repeated while all is well');
+    assert.deepEqual(await line('parallel'), ['Working'], 'a healthy task says its phase alone');
     assert.deepEqual(await line('build-review'), ['Working']);
     assert.deepEqual(await line('many-seats'), ['Working', '2 of 12 turns left (attention)'],
       'a turn budget under a quarter says what is left');
@@ -311,16 +311,6 @@ test('while a stop is pending in a task still active, a failed step is not said,
       'a step that failed before the stop no longer matters once the task is being stopped');
   });
 
-test('a task that waits on its owner for one thing reads Needs you in the task list; a working task reads nothing',
-  () => {
-    const summary = (attention: Array<{ kind: 'approval' | 'question'; count: number }>, status = 'active') =>
-      ({ attention, status }) as unknown as Parameters<typeof taskWord>[0];
-    assert.deepEqual(taskWord(summary([{ kind: 'approval', count: 1 }])), { text: 'Needs you', tone: 'attention' });
-    assert.deepEqual(taskWord(summary([{ kind: 'question', count: 1 }], 'paused')),
-      { text: 'Needs you', tone: 'attention' }, 'what it waits on outranks its state');
-    assert.equal(taskWord(summary([])), undefined);
-    assert.deepEqual(taskWord(summary([], 'paused')), { text: 'Paused', tone: 'neutral' });
-  });
 
 test('an inline approval offers its decision only while it is pending', () => {
   const [dispatch] = worldApprovals(undefined).items;
